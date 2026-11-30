@@ -192,3 +192,6 @@ INSERT INTO genres (name) VALUES
   ('Mystery'), ('Romance'), ('Non-Fiction'), ('Biography'),
   ('History'), ('Children')
 ON CONFLICT (name) DO NOTHING;
+
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS card_last4 TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS card_brand TEXT;
