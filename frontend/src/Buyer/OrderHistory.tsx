@@ -23,6 +23,7 @@ function OrderHistory() {
   const [address, setAddress] = useState<Record<number, string>>({});
   const [message, setMessage] = useState("Loading...");
   const [storeCredit, setStoreCredit] = useState("0.00");
+  const [currentTime, setCurrentTime] = useState<number | null>(null);
   const token = sessionStorage.getItem("authToken");
 
   async function loadOrders() {
@@ -38,6 +39,20 @@ function OrderHistory() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadOrders().catch((error) => setMessage(error instanceof Error ? error.message : "Could not load orders."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    let intervalId: number | undefined;
+    const timeoutId = window.setTimeout(() => {
+      const updateCurrentTime = () => setCurrentTime(Date.now());
+      updateCurrentTime();
+      intervalId = window.setInterval(updateCurrentTime, 60_000);
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (intervalId !== undefined) window.clearInterval(intervalId);
+    };
   }, []);
 
   useEffect(() => {
@@ -174,9 +189,11 @@ function OrderHistory() {
           <div className="order-refund">
             <h3>Refund</h3>
             <p className="muted">
-              {new Date(order.refundDeadline).getTime() <= Date.now()
-                ? "The refund window for this order has closed."
-                : `Refund by: ${new Date(order.refundDeadline).toLocaleString()}`}
+              {currentTime === null
+                ? "Checking refund window..."
+                : new Date(order.refundDeadline).getTime() <= currentTime
+                  ? "The refund window for this order has closed."
+                  : `Refund by: ${new Date(order.refundDeadline).toLocaleString()}`}
             </p>
 
             <label htmlFor={`refund-reason-${order.id}`}>
@@ -206,7 +223,8 @@ function OrderHistory() {
               type="button"
               disabled={
                 !reason[order.id]?.trim() ||
-                new Date(order.refundDeadline).getTime() <= Date.now()
+                currentTime === null ||
+                new Date(order.refundDeadline).getTime() <= currentTime
               }
               onClick={() => requestRefund(order.id)}
             >
