@@ -7,6 +7,7 @@ type Order = {
   totalAmount: string;
   shippingAddress: string;
   createdAt: string;
+  refundDeadline: string;
   items: { title: string; quantity: number; unitPrice: string }[];
   refundStatus?: string | null;
 };
@@ -14,6 +15,9 @@ type BuyerAccount = { storeCredit: string };
 
 function OrderHistory() {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sortOrder, setSortOrder] = useState("newest");
   const [reason, setReason] = useState<Record<number, string>>({});
   const [refundMethod, setRefundMethod] = useState<Record<number, "original_payment" | "store_credit">>({});
   const [address, setAddress] = useState<Record<number, string>>({});
@@ -68,6 +72,31 @@ function OrderHistory() {
     if (response.ok) await loadOrders();
   }
 
+  const filteredOrders = orders
+    .filter((order) => {
+      const query = search.trim().toLowerCase();
+
+      const matchesSearch =
+        String(order.id).includes(query.replace(/^#/, "")) ||
+        order.items.some((item) =>
+          item.title.toLowerCase().includes(query)
+        );
+
+      const matchesStatus =
+        statusFilter === "all" ||
+        (statusFilter === "refunds" &&
+          !!order.refundStatus &&
+          order.refundStatus !== "none");
+
+      return matchesSearch && matchesStatus;
+    })
+    .sort((a, b) => {
+      const difference =
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+
+      return sortOrder === "newest" ? difference : -difference;
+    });
+
   return (
     <main className="page">
       <div className="page-heading"><div><p className="eyebrow">Your BookHaven journey</p><h2>Order history</h2></div></div>
@@ -77,42 +106,142 @@ function OrderHistory() {
       </section>
       {message && <p className="status-message">{message}</p>}
       {orders.length === 0 && !message.includes("Loading") && <div className="panel form-card"><h3>No orders yet.</h3><p className="muted">Your next favorite book is waiting in the collection.</p><Link className="button" to="/buyer">Browse books</Link></div>}
+
+      <div className="order-filters">
+        <input
+          type="search"
+          placeholder="Search by book title or order number"
+          aria-label="Search orders"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+
+        <div className="order-filter-options">
+          <label>
+            View
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+            >
+              <option value="all">All orders</option>
+              <option value="refunds">Refund requests</option>
+            </select>
+          </label>
+
+          <label>
+            Sort by
+            <select
+              value={sortOrder}
+              onChange={(event) => setSortOrder(event.target.value)}
+            >
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+            </select>
+          </label>
+        </div>
+
+        <p className="muted">
+          Showing {filteredOrders.length} of {orders.length} orders
+        </p>
+      </div>
+      {orders.length > 0 && filteredOrders.length === 0 && (
+        <div className="panel form-card">
+          <h3>No matching orders</h3>
+          <p className="muted">
+            Try a different search or change your filters.
+          </p>
+          <button
+            className="secondary"
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setStatusFilter("all");
+              setSortOrder("newest");
+            }}
+          >
+            Clear Filters
+          </button>
+        </div>
+      )}
       <div className="stack">
-      {orders.map((order) => (
+      {filteredOrders.map((order) => (
         <article className="order-card form-card" key={order.id}>
           <div className="page-heading"><div><h3>Order #{order.id}</h3><p className="muted">Placed {new Date(order.createdAt).toLocaleString()}</p></div><span className="pill">{order.status}</span></div>
           <p className="price">${Number(order.totalAmount).toFixed(2)}</p>
           <p className="muted">Shipping to: {order.shippingAddress}</p>
           <ul>{order.items.map((item) => <li key={item.title}>{item.quantity} x {item.title} (${Number(item.unitPrice).toFixed(2)})</li>)}</ul>
           {(!order.refundStatus || order.refundStatus === "none") && !["cancelled", "refunded"].includes(order.status) && (
-            <>
-              <input
-                placeholder="Reason for refund request"
-                value={reason[order.id] || ""}
-                onChange={(event) => setReason({ ...reason, [order.id]: event.target.value })}
-              />
-              <select
-                aria-label={`Refund destination for order ${order.id}`}
-                value={refundMethod[order.id] || "original_payment"}
-                onChange={(event) => setRefundMethod({ ...refundMethod, [order.id]: event.target.value as "original_payment" | "store_credit" })}
-              >
-                <option value="original_payment">Refund to original payment</option>
-                <option value="store_credit">Refund as BookHaven store credit</option>
-              </select>
-              <button type="button" onClick={() => requestRefund(order.id)}>Request Refund</button>
-            </>
+          <div className="order-refund">
+            <h3>Refund</h3>
+            <p className="muted">
+              {new Date(order.refundDeadline).getTime() <= Date.now()
+                ? "The refund window for this order has closed."
+                : `Refund by: ${new Date(order.refundDeadline).toLocaleString()}`}
+            </p>
+
+            <label htmlFor={`refund-reason-${order.id}`}>
+              Reason (required)
+            </label>
+
+            <input
+              id={`refund-reason-${order.id}`}
+              placeholder="e.g. Book arrived damaged"
+              value={reason[order.id] || ""}
+              onChange={(event) => setReason({ ...reason, [order.id]: event.target.value })}
+            />
+            <label htmlFor={`refund-method-${order.id}`}>
+              Refund method
+            </label>
+
+            <select
+              id={`refund-method-${order.id}`}
+              aria-label={`Refund destination for order ${order.id}`}
+              value={refundMethod[order.id] || "original_payment"}
+              onChange={(event) => setRefundMethod({ ...refundMethod, [order.id]: event.target.value as "original_payment" | "store_credit" })}
+            >
+              <option value="original_payment">Original payment method</option>
+              <option value="store_credit">Refund as BookHaven store credit</option>
+            </select>
+            <button
+              type="button"
+              disabled={
+                !reason[order.id]?.trim() ||
+                new Date(order.refundDeadline).getTime() <= Date.now()
+              }
+              onClick={() => requestRefund(order.id)}
+            >
+              Request Refund
+            </button>
+          </div>
           )}
           {order.status === "paid" && (!order.refundStatus || order.refundStatus === "none") && (
             <div className="order-edit">
+              <h3>Edit shipping address</h3>
+              
               <input
                 placeholder="Edit shipping address"
                 value={address[order.id] ?? order.shippingAddress}
                 onChange={(event) => setAddress({ ...address, [order.id]: event.target.value })}
               />
-              <button type="button" onClick={() => editOrder(order.id)}>Save Order Edit</button>
+              <button
+                type="button"
+                disabled={
+                  !address[order.id]?.trim() ||
+                  address[order.id]?.trim() === order.shippingAddress.trim()
+                }
+                onClick={() => editOrder(order.id)}
+              >
+                Save Shipping Address
+              </button>
             </div>
           )}
-          {order.refundStatus && <p>Refund request: {order.refundStatus}</p>}
+          {order.refundStatus && order.refundStatus !== "none" && (
+            <p>
+              {order.refundStatus === "requested"
+                ? "Refund pending approval"
+                : `Refund status: ${order.refundStatus}`}
+            </p>
+          )}
         </article>
       ))}
       </div>

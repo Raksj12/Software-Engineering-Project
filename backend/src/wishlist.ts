@@ -30,7 +30,8 @@ router.use(buyerRequired);
 router.get("/", async (req, res, next) => {
   try {
     const result = await pool.query(
-      `SELECT p.id, p.title, p.author, p.status, p.stock
+       `SELECT p.id, p.title, p.author, p.status, p.stock,
+              p.price, p.image_path AS "imagePath"
        FROM wishlists w
        JOIN products p ON w.product_id = p.id
        WHERE w.buyer_id = $1

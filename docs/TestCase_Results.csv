@@ -33,3 +33,30 @@ TC-036,REQ-069,Seller operations workspace,Component/Integration,Implemented,Man
 TC-037,SPRINT-5,Private warehouse webhook,Integration,Pass,backend/tests/sprint5.test.ts,HMAC signature and seller configuration behavior
 TC-038,SPRINT-5,Malformed JSON rejection,Security,Pass,backend/tests/sprint5.test.ts,Malformed JSON and JSON arrays rejected
 TC-039,SPRINT-5,Invalid registration data,Security,Pass,backend/tests/sprint5.test.ts,Email role password and name validation
+
+TC-040,SPRINT-5,Wishlist book details,Manual,Pass,Browser testing,Covers prices and stock displayed
+TC-041,SPRINT-5,Add to cart from wishlist,Manual,Pass,Browser testing,Book successfully added to cart
+TC-042,SPRINT-5,Unavailable wishlist book,Manual,Pass,Browser testing,Add to Cart button disabled
+TC-043,SPRINT-5,Wishlist removal confirmation,Manual,Pass,Browser testing,Confirmation popup displayed
+TC-044,SPRINT-5,Cancel wishlist removal,Manual,Pass,Browser testing,Book remained in wishlist
+TC-045,SPRINT-5,Confirm wishlist removal,Manual,Pass,Browser testing,Book successfully removed
+TC-046,SPRINT-5,Skip wishlist confirmation,Manual,Pass,Browser testing,Preference persisted in local storage
+TC-047,SPRINT-5,Search orders by title,Manual,Pass,Browser testing,Matching book orders displayed
+TC-048,SPRINT-5,Search orders by ID,Manual,Pass,Browser testing,Matching order number displayed
+TC-049,SPRINT-5,Filter refund requests,Manual,Pass,Browser testing,Only orders with refund requests displayed
+TC-050,SPRINT-5,Sort order history,Manual,Pass,Browser testing,Newest and oldest sorting worked
+TC-051,SPRINT-5,No matching orders,Manual,Pass,Browser testing,No matching orders message displayed
+TC-052,SPRINT-5,Clear order filters,Manual,Pass,Browser testing,All orders restored
+TC-053,REQ-036,Empty refund reason,Manual,Pass,Browser testing,Refund button disabled
+TC-054,REQ-035,Display refund deadline,Manual,Pass,Browser testing,Correct refund deadline displayed
+TC-055,REQ-035,Expired refund window,Manual,Pass,Browser and database testing,Expired refund request disabled
+TC-056,SPRINT-5,Unchanged shipping address,Manual,Pass,Browser testing,Save Address button disabled
+TC-057,SPRINT-5,Refund approval,Manual,Pass,Browser testing,Admin approval completed refund
+TC-058,SPRINT-5,Refund rejection,Manual,Pass,Browser testing,Admin rejection worked
+TC-059,SPRINT-5,Store credit refund,Manual,Pass,Browser testing,Store credit increased to $32.15
+TC-060,REQ-035,Refund deadline API,Integration,Pass,backend/tests/orders.test.ts,Valid refund deadline returned
+TC-061,SPRINT-5,Invalid refund method,Integration,Pass,backend/tests/orders.test.ts,400 for invalid refund method
+TC-062,REQ-036,Whitespace refund reason,Integration,Pass,backend/tests/orders.test.ts,400 for whitespace reason
+TC-063,REQ-034,Refund ownership validation,Integration,Pass,backend/tests/orders.test.ts,404 for another buyer order
+TC-064,REQ-037,Duplicate refund prevention,Integration,Pass,backend/tests/orders.test.ts,409 for duplicate refund
+TC-065,REQ-035,Expired refund rejection,Integration,Pass,backend/tests/orders.test.ts,Expired refund rejected

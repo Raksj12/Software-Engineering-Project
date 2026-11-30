@@ -1,4 +1,4 @@
-# BookHaven Sprint 4 Test Cases
+# BookHaven Sprint 4 and Sprint 5 Test Cases
 
 Actual results below reflect the validation performed during Sprint 4 implementation. Browser and Newman cases remain Not Run until those tools are installed and executed against a clean seeded database. Deferred cases are explicitly out of the current MVP scope.
 
@@ -18,7 +18,7 @@ Actual results below reflect the validation performed during Sprint 4 implementa
 | TC-013 | REQ-052 | Read product reviews | Manual | Product with review | Open product detail | Seeded product | Reviews display newest first | UI/API implemented; browser run pending | Not Run |
 | TC-014 | REQ-053, REQ-054, REQ-055, REQ-056, REQ-057 | Wishlist lifecycle | Integration | Buyer token | Add duplicate, view, remove unavailable item | Product 1 | Duplicate is rejected; unavailable item remains visible | Existing wishlist tests passed | Pass |
 
-<!-- Test cases TC-017 through TC-023 by Cindy Cardona -->
+<!-- Sprint 4 cases by Cindy Cardona -->
 
 | TC-017 | Sprint 4 SRS: Buyer Order History | Order history requires login | Integration | API available | Request order history without a token | No token | 401 Unauthorized | Returned 401 | Pass |
 | TC-018 | Sprint 4 SRS: Buyer Order History | Buyer can view order history | Integration | Buyer logged in | Request buyer order history | Buyer token | 200 and orders array | Returned 200 with orders array | Pass |
@@ -39,3 +39,34 @@ Actual results below reflect the validation performed during Sprint 4 implementa
 | TC-034 | Sprint 4 extension | Store-credit checkout | Integration | Buyer with cart and store credit | Select use store credit during checkout and place an order | Buyer token; store-credit balance; card details for any remainder | Credit is deducted atomically, the remaining amount is paid by card, and both amounts are recorded on the order | Implemented; seeded fixture pending | Not Run |
 | TC-035 | Sprint 4 extension | Admin operational control center | Component/Integration | Admin token; pending listing/account/refund data | Open admin control center and use moderation, account, refund, and safety commands | Admin token | Admin sees operational metrics and queues, can execute commands, and does not receive buyer storefront order/cart/browse panels | Implemented; browser fixture pending | Not Run |
 | TC-036 | Sprint 4 extension | Seller operations workspace | Component/Integration | Seller token; listings and order activity | Open seller workspace and use catalog, fulfillment, earnings, and refund controls | Seller token | Seller sees focused metrics and operational queues with one inbox navigation entry and no buyer storefront dashboard panels | Implemented; browser fixture pending | Not Run |
+
+<!-- Sprint 5 test cases by Cindy Cardona -->
+
+| Test Case ID | Requirement ID(s) | Title | Type (Unit/Integration/E2E/Manual) | Preconditions | Steps | Test Data | Expected Result | Actual Result | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| TC-040 | Sprint 5 extension | Wishlist book details | Manual | Buyer has saved books | Open wishlist | Saved books | Book covers, prices, and stock are displayed | Book information displayed correctly | Pass |
+| TC-041 | Sprint 5 extension | Add to cart from wishlist | Manual | Available book in wishlist | Click Add to Cart | Available book | Book is added to cart | Book appeared in cart | Pass |
+| TC-042 | Sprint 5 extension | Unavailable wishlist book | Manual | Unavailable book in wishlist | Attempt to add book to cart | Unavailable book | Add to Cart is disabled | Button remained disabled | Pass |
+| TC-043 | Sprint 5 extension | Wishlist removal confirmation | Manual | Saved book | Click red heart | Saved book | Confirmation popup appears | Popup displayed correctly | Pass |
+| TC-044 | Sprint 5 extension | Cancel wishlist removal | Manual | Confirmation popup open | Click Cancel | Saved book | Book remains in wishlist | Book remained saved | Pass |
+| TC-045 | Sprint 5 extension | Confirm wishlist removal | Manual | Confirmation popup open | Click Remove | Saved book | Book is removed | Book removed successfully | Pass |
+| TC-046 | Sprint 5 extension | Skip wishlist confirmation | Manual | Confirmation popup open | Select Don't ask me again and remove book | Saved book | Future removals skip confirmation | Preference saved in local storage | Pass |
+| TC-047 | Sprint 5 extension | Search orders by title | Manual | Buyer has multiple orders | Search by book title | 1984 | Matching orders appear | Correct order displayed | Pass |
+| TC-048 | Sprint 5 extension | Search orders by ID | Manual | Buyer has multiple orders | Search by order number | #1 | Matching order appears | Order #1 displayed | Pass |
+| TC-049 | Sprint 5 extension | Filter refund requests | Manual | Buyer has requested a refund | Select Refund requests | Existing refund request | Only orders with refund requests appear | Correct orders displayed | Pass |
+| TC-050 | Sprint 5 extension | Sort order history | Manual | Buyer has multiple orders | Select newest and oldest first | Existing orders | Orders are sorted by date | Both sorting options worked | Pass |
+| TC-051 | Sprint 5 extension | No matching orders | Manual | Buyer has existing orders | Search for nonexistent book | zzzzzz | No matching orders message appears | Message displayed correctly | Pass |
+| TC-052 | Sprint 5 extension | Clear order filters | Manual | Search or filter is active | Click Clear Filters | Active search | All orders reappear | Filters reset successfully | Pass |
+| TC-053 | REQ-036 | Empty refund reason | Manual | Eligible order | Leave refund reason empty | Empty reason | Request Refund is disabled | Button remained disabled | Pass |
+| TC-054 | REQ-035 | Display refund deadline | Manual | Eligible order | Open order history | Recent order | Refund deadline is displayed | Correct deadline displayed | Pass |
+| TC-055 | REQ-035 | Expired refund window | Manual | Order exceeds refund window | Enter reason for expired order | Order older than 30 days | Refund button is disabled and expiration message appears | Button disabled and message displayed | Pass |
+| TC-056 | Sprint 5 extension | Unchanged shipping address | Manual | Paid order | Leave shipping address unchanged | Existing address | Save Address is disabled | Button remained disabled | Pass |
+| TC-057 | Sprint 5 extension | Refund approval | Manual | Pending refund request | Approve refund as admin | Existing refund request | Refund status is updated | Refund completed successfully | Pass |
+| TC-058 | Sprint 5 extension | Refund rejection | Manual | Pending refund request | Reject refund as admin | Existing refund request | Refund rejection is displayed | Rejection workflow worked | Pass |
+| TC-059 | Sprint 5 extension | Store credit refund | Manual | Pending store credit refund | Approve refund and check buyer balance | $32.15 refund | Store credit balance increases | Balance increased to $32.15 | Pass |
+| TC-060 | REQ-035 | Refund deadline API | Integration | Seeded buyer and temporary test order | Request order history | Temporary order | API returns a valid refund deadline | Automated test passed | Pass |
+| TC-061 | Sprint 5 extension | Invalid refund method | Integration | Buyer token | Submit invalid refund method | invalid_method | 400 Bad Request | Automated test passed | Pass |
+| TC-062 | REQ-036 | Whitespace refund reason | Integration | Buyer token | Submit spaces as refund reason | Whitespace | 400 Bad Request | Automated test passed | Pass |
+| TC-063 | REQ-034 | Refund ownership validation | Integration | Temporary order and another buyer token | Request refund for another buyer's order | Temporary order ID | 404 Not Found | Automated test passed | Pass |
+| TC-064 | REQ-037 | Duplicate refund prevention | Integration | Temporary order with requested refund status | Submit another refund request | Temporary order ID | 409 Conflict | Automated test passed | Pass |
+| TC-065 | REQ-035 | Expired refund rejection | Integration | Temporary expired order | Submit refund after deadline | Expired order ID | API rejects refund request | Automated test passed | Pass |

@@ -77,11 +77,12 @@ ordersRouter.get("/", async (req, res) => {
   const result = await pool.query(
     `SELECT o.id, o.status, o.total_amount AS "totalAmount", o.shipping_address AS "shippingAddress",
             o.refund_status AS "refundStatus", o.refund_reason AS "refundReason", o.created_at AS "createdAt",
+            o.created_at + make_interval(days => $2::int) AS "refundDeadline",
             COALESCE(json_agg(json_build_object('productId', oi.product_id, 'title', p.title,
               'quantity', oi.quantity, 'unitPrice', oi.unit_price, 'fulfillmentStatus', oi.fulfillment_status))
               FILTER (WHERE oi.product_id IS NOT NULL), '[]') AS items
      FROM orders o LEFT JOIN order_items oi ON oi.order_id=o.id LEFT JOIN products p ON p.id=oi.product_id
-     WHERE o.buyer_id=$1 GROUP BY o.id ORDER BY o.created_at DESC`, [req.user!.id],
+     WHERE o.buyer_id=$1 GROUP BY o.id ORDER BY o.created_at DESC`, [req.user!.id, REFUND_WINDOW_DAYS],
   );
   res.json({ orders: result.rows });
 });
@@ -104,7 +105,7 @@ ordersRouter.post("/:orderId/refund", async (req, res) => {
   );
   if (!result.rowCount) {
     const existing = await pool.query("SELECT buyer_id, refund_status, status, created_at FROM orders WHERE id=$1", [orderId]);
-    if (!existing.rowCount || existing.rows[0].buyer_id !== req.user!.id) { res.status(404).json({ error: "Order not found." }); return; }
+    if (!existing.rowCount || String(existing.rows[0].buyer_id) !== String(req.user!.id)) { res.status(404).json({ error: "Order not found." }); return; }
     const ageDays = (Date.now() - new Date(existing.rows[0].created_at).getTime()) / 86400000;
     if (ageDays > REFUND_WINDOW_DAYS && existing.rows[0].refund_status === "none") {
       res.status(400).json({ error: `Refund requests must be made within ${REFUND_WINDOW_DAYS} days of the order.` }); return;

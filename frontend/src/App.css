@@ -1376,3 +1376,235 @@ button.danger {
     width: 100%;
   }
 }
+
+/* Wishlist layout */
+.wishlist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 28px;
+}
+
+.wishlist-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wishlist-card img {
+  width: 100% !important;
+  height: 200px;
+  object-fit: contain;
+}
+
+.wishlist-card h3 {
+  font-size: 16px;
+  margin: 0;
+  min-height: 44px;
+  line-height: 22px;
+}
+
+.wishlist-card h3 a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.wishlist-card h3 a:hover {
+  text-decoration: underline;
+}
+
+.wishlist-card p {
+  font-size: 14px;
+  margin: 0;
+}
+
+.wishlist-card .price {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.wishlist-card button {
+  min-height: 36px;
+  padding: 8px;
+  font-size: 13px;
+  width: 100%;
+}
+
+.wishlist-card button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wishlist-cover {
+  position: relative;
+  width: fit-content;
+  margin: 0 auto;
+}
+
+.wishlist-card .wishlist-heart {
+  position: absolute;
+  top: 8px;
+  right: -8px;
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  background: white;
+  color: var(--primary);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 22px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.wishlist-card .wishlist-heart:hover {
+  background: var(--primary-soft);
+  color: var(--danger);
+  transform: none;
+}
+
+/* Wishlist confirmation popup */
+.wishlist-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+
+.wishlist-popup {
+  background: white;
+  padding: 28px;
+  border-radius: 14px;
+  width: 100%;
+  max-width: 420px;
+  box-shadow: var(--shadow);
+}
+
+.wishlist-popup h2 {
+  font-size: 22px;
+  margin-bottom: 12px;
+}
+
+.wishlist-popup p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.wishlist-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 20px 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.wishlist-checkbox input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+
+.wishlist-popup-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.wishlist-popup-actions button {
+  flex: 1;
+}
+
+.order-refund {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.order-card .order-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.refund-hint {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+}
+
+.order-refund button:disabled,
+.order-edit button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.order-card .page-heading {
+  margin-bottom: 12px;
+  align-items: flex-start;
+}
+
+.order-card .page-heading h3 {
+  margin: 0 0 6px;
+}
+
+.order-card .page-heading p {
+  margin: 0;
+}
+
+.order-card > .price {
+  margin: 8px 0;
+}
+
+.order-card > .muted {
+  margin: 8px 0;
+}
+
+.order-filters {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  margin: 20px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.order-filter-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.order-filter-options label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.order-filters p {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .order-filter-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+.order-refund h3,
+.order-refund p {
+  margin: 0;
+}
+
+.order-refund > p {
+  font-size: 14px;
+}

@@ -1,10 +1,11 @@
-# BookHaven Sprint 4 Test Plan
+# BookHaven Sprint 4 and Sprint 5 Test Plan
 
 ## ChangeLog
 
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 1.0 | 2026-11-08 | Team BookHaven | Initial Sprint 4 test plan covering MVP implementation and verification |
+| 1.1 | 2026-11-29 | Cindy Cardona | Added Sprint 5 wishlist, order history, refund validation, and automated test results |
 
 ## 1 Introduction
 
@@ -65,6 +66,8 @@ Suspend execution when the database cannot start, the API cannot boot, test data
 ### 2.5 Test Completeness
 
 Completion requires every REQ-001 through REQ-057 to have an implementation mapping and at least one test case or documented manual check. All automated tests must pass, and unresolved Critical/High defects are prohibited.
+
+Completion requires all in-scope Sprint 4 and Sprint 5 requirements to have an implementation mapping and at least one test case or documented manual check. All automated tests must pass, and unresolved Critical/High defects are prohibited.
 
 ## 3 Test Deliverables
 
@@ -128,3 +131,80 @@ The test was rerun against PostgreSQL and returned the expected HTTP 404.
 The post-Sprint-4 additions (comparison, quantity/tax checkout, seller price
 validation, buyer order editing/returns, and administrator order intervention) are implemented but
 still require dedicated seeded integration fixtures before being marked Pass.
+
+## 7 Sprint 5 Buyer Feature Testing
+
+### 7.1 Wishlist Testing
+
+The wishlist was improved to provide a cleaner layout and a more user-friendly experience.
+
+Manual testing covered:
+- Displaying book covers, prices, and available stock.
+- Adding saved books directly to the cart.
+- Preventing unavailable books from being added to the cart.
+- Confirming and canceling wishlist removal.
+- Saving the user's confirmation preference.
+
+### 7.2 Order History Testing
+
+The order history page was updated to improve navigation and readability.
+
+Manual testing covered:
+- Searching by book title and order number.
+- Filtering refund requests.
+- Sorting orders by newest and oldest.
+- Handling empty search results.
+- Clearing search filters.
+- Shipping address validation.
+- Displaying refund deadlines.
+- Preventing expired and empty refund requests.
+- Refund approval, rejection, and store credit updates.
+
+### 7.3 Backend Integration and Security Testing
+
+Six additional integration tests were added to
+`backend/tests/orders.test.ts`.
+
+The tests check:
+- Refund deadline responses.
+- Invalid refund methods.
+- Whitespace-only refund reasons.
+- Unauthorized refund requests for another buyer's order.
+- Duplicate refund requests.
+- Expired refund requests.
+
+### 7.4 Bug Fixes
+
+During testing, the refund endpoint incorrectly returned
+404 for certain existing orders due to inconsistent buyer
+ID data types.
+
+The comparison in `backend/src/orders.ts` was updated to
+compare both IDs as strings while preserving ownership
+validation.
+
+Temporary test orders were also introduced to reduce
+dependency on manually created database records. These
+orders are deleted after testing.
+
+### 7.5 Test Results
+
+| Test Category | Passed | Failed |
+|---|---|---|
+| Authentication | 5 | 0 |
+| Orders and refunds | 13 | 0 |
+| Reviews | 6 | 0 |
+| Sprint 5 tests | 4 | 0 |
+| Wishlist | 5 | 0 |
+| Total | 33 | 0 |
+
+All 33 backend automated tests passed locally.
+
+Manual wishlist, order history, and refund test results
+are documented in `docs/TestCases.md` and
+`docs/TestCase_Results.csv` under TC-040 through TC-065.
+
+The automated integration tests require a configured
+test database and seeded buyer account. Full project-wide
+automated browser regression testing has not been verified
+as part of this contribution.
