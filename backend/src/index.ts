@@ -1,4 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from "express";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import cors from "cors";
 import dotenv from "dotenv";
 import { pool } from "./db.js";
@@ -15,6 +17,7 @@ import { ordersRouter } from "./orders.js";
 import { imagesRouter } from "./images.js";
 import cartRouter from "./cart.js";
 import { warehouseRouter } from "./warehouse.js";
+import { boundedText, parsePositiveId } from "./validation.js";
 
 dotenv.config();
 
@@ -28,6 +31,7 @@ declare global {
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+const frontendDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../frontend/dist");
 
 app.use(
     cors({
@@ -38,18 +42,12 @@ app.use(
 
 app.use(express.json({ limit: "1mb" }));
 
-// API mutation guard: validate the request shape before route/database work.
+// Reject invalid parsed JSON shapes before route/database work.
 app.use((req, res, next) => {
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
-    if (req.method === "DELETE" && !req.body) {
-      next();
-      return;
-    }
-    if (req.is("application/json") && req.body !== undefined &&
-        (req.body === null || typeof req.body !== "object" || Array.isArray(req.body))) {
-      res.status(400).json({ error: "JSON request body must be an object." });
-      return;
-    }
+  if (req.body !== undefined &&
+      (req.body === null || typeof req.body !== "object" || Array.isArray(req.body))) {
+    res.status(400).json({ error: "JSON request body must be an object." });
+    return;
   }
   next();
 });
@@ -80,7 +78,7 @@ const requireRoles = (...roles: Role[]) => (req: Request, res: Response, next: N
 
 app.post("/api/auth/register", async (req, res, next) => {
   try {
-    const { email, password, fullName, role = "buyer" } = req.body as {
+    const { email, password, fullName, role = "buyer" } = req.body ?? {} as {
       email?: string;
       password?: string;
       fullName?: string;
@@ -109,9 +107,10 @@ app.post("/api/auth/register", async (req, res, next) => {
 
 app.post("/api/auth/login", async (req, res, next) => {
   try {
-    const { email, password } = req.body as { email?: string; password?: string };
+    const { email, password } = req.body ?? {} as { email?: string; password?: string };
     if (typeof email !== "string" || typeof password !== "string" ||
-        !email.trim() || email.length > 254 || password.length > 128) {
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 254 ||
+        password.length < 1 || password.length > 128) {
       res.status(400).json({ error: "Email and password are required." });
       return;
     }
@@ -167,8 +166,7 @@ app.get("/api/auth/me", authRequired, async (req, res, next) => {
 
 app.patch("/api/auth/me", authRequired, async (req, res, next) => {
   try {
-    // Get the updated name and email
-    const { fullName, email, password, currentPassword, storeName } = req.body as {
+    const { fullName, email, password, currentPassword, storeName } = req.body ?? {} as {
       fullName?: string;
       email?: string;
       password?: string;
@@ -176,22 +174,23 @@ app.patch("/api/auth/me", authRequired, async (req, res, next) => {
       storeName?: string;
     };
 
-    // Clean up the user's input
-    const name = fullName?.trim();
-    const newEmail = email?.trim().toLowerCase();
-
-    // Make sure both fields are filled out
-    if (!name || !newEmail) {
-      res.status(400).json({
-        error: "Full name and email are required.",
-      });
+    const name = boundedText(fullName, 2, 100);
+    const newEmail = boundedText(email, 3, 254)?.toLowerCase();
+    const normalizedStoreName = storeName === undefined
+      ? null
+      : typeof storeName === "string" && storeName.trim().length <= 100
+        ? storeName.trim() || null
+        : undefined;
+    if (!name || !newEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail) ||
+        (storeName !== undefined && normalizedStoreName === undefined)) {
+      res.status(400).json({ error: "Enter a valid name, email, and store name (if provided)." });
       return;
     }
 
-    // Update the user's information in the database
-    if (password) {
-      if (!currentPassword || password.length < 8) {
-        res.status(400).json({ error: "Current password and a new password of at least 8 characters are required." });
+    if (password !== undefined || currentPassword !== undefined) {
+      if (typeof password !== "string" || password.length < 8 || password.length > 128 ||
+          typeof currentPassword !== "string" || currentPassword.length < 1 || currentPassword.length > 128) {
+        res.status(400).json({ error: "Current password and a new password of 8 to 128 characters are required." });
         return;
       }
       const current = await pool.query("SELECT password_hash FROM users WHERE id=$1", [req.user!.id]);
@@ -209,7 +208,7 @@ app.patch("/api/auth/me", authRequired, async (req, res, next) => {
            updated_at = NOW()
        WHERE id = $3
        RETURNING id, email, full_name AS "fullName", store_name AS "storeName", role, status`,
-      [name, newEmail, req.user!.id, storeName?.trim() || null, password ? hashPassword(password) : null]
+      [name, newEmail, req.user!.id, normalizedStoreName, password ? hashPassword(password) : null]
     );
 
     // Check if the user exists
@@ -298,8 +297,8 @@ app.use("/api/cart", authRequired, requireRoles("buyer", "admin"), cartRouter);
 app.use("/api/images", imagesRouter);
 
 app.get("/api/products/:productId/reviews", async (req, res, next) => {
-  const productId = Number(req.params.productId);
-  if (!Number.isInteger(productId) || productId < 1) { res.status(400).json({ error: "Invalid product id." }); return; }
+  const productId = parsePositiveId(req.params.productId);
+  if (productId === null) { res.status(400).json({ error: "Invalid product id." }); return; }
   try {
     const result = await pool.query(
       `SELECT r.id, r.rating, r.body, r.created_at AS "createdAt", u.full_name AS "buyerName"
@@ -312,12 +311,25 @@ app.get("/api/products/:productId/reviews", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.use(express.static(frontendDist));
+app.use((req, res, next) => {
+  if (req.method !== "GET" || req.path === "/api" || req.path.startsWith("/api/")) {
+    next();
+    return;
+  }
+  res.sendFile(path.join(frontendDist, "index.html"));
+});
+
 app.use((_req, res) => {
   res.status(404).json({ error: "Page not found." });
 });
 
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error("Unhandled API error:", error);
+  if (error && typeof error === "object" && "type" in error && error.type === "entity.too.large") {
+    res.status(413).json({ error: "Request body must be 1 MB or smaller." });
+    return;
+  }
   if (error instanceof SyntaxError) {
     res.status(400).json({ error: "Malformed JSON request body." });
     return;

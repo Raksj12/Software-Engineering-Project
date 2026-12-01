@@ -29,7 +29,7 @@ function OrderHistory() {
   const token = sessionStorage.getItem("authToken");
 
   async function loadOrders() {
-    const response = await fetch("http://localhost:3000/api/orders", { headers: { Authorization: `Bearer ${token}` } });
+    const response = await fetch("/api/orders", { headers: { Authorization: `Bearer ${token}` } });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load orders.");
     setOrders(data.orders);
@@ -58,7 +58,7 @@ function OrderHistory() {
   }, []);
 
   useEffect(() => {
-    fetch("http://localhost:3000/api/buyer/account", { headers: { Authorization: "Bearer " + (token || "") } })
+    fetch("/api/buyer/account", { headers: { Authorization: "Bearer " + (token || "") } })
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not load store credit.");
@@ -68,7 +68,7 @@ function OrderHistory() {
   }, [token]);
 
   async function requestRefund(orderId: number) {
-    const response = await fetch(`http://localhost:3000/api/orders/${orderId}/refund`, {
+    const response = await fetch(`/api/orders/${orderId}/refund`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ reason: reason[orderId] || "", refundMethod: refundMethod[orderId] || "original_payment" }),
@@ -79,7 +79,7 @@ function OrderHistory() {
   }
 
   async function editOrder(orderId: number) {
-    const response = await fetch(`http://localhost:3000/api/orders/${orderId}`, {
+    const response = await fetch(`/api/orders/${orderId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + (sessionStorage.getItem("authToken") || "") },
       body: JSON.stringify({ shippingAddress: address[orderId] || "" }),

@@ -2,6 +2,7 @@ import { Router, type Request, type Response, type NextFunction } from "express"
 import { pool } from "./db.js";
 import { parseToken } from "./auth.js";
 import { notifyAdmins } from "./notifications.js";
+import { parsePositiveId } from "./validation.js";
 
 const router = Router();
 
@@ -48,9 +49,8 @@ router.get("/", async (req, res, next) => {
 // Add book to wishlist
 router.post("/", async (req, res, next) => {
   try {
-    const productId = Number(req.body.productId);
-
-    if (!Number.isSafeInteger(productId) || productId <= 0) {
+    const productId = parsePositiveId(req.body?.productId);
+    if (productId === null) {
       res.status(400).json({ error: "Invalid product ID." });
       return;
     }
@@ -103,9 +103,8 @@ router.post("/", async (req, res, next) => {
 // Remove book from wishlist
 router.delete("/:productId", async (req, res, next) => {
   try {
-    const productId = Number(req.params.productId);
-
-    if (!Number.isSafeInteger(productId) || productId <= 0) {
+    const productId = parsePositiveId(req.params.productId);
+    if (productId === null) {
       res.status(400).json({ error: "Invalid product ID." });
       return;
     }

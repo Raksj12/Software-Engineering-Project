@@ -9,7 +9,7 @@ function RoleInbox({ role }: { role: "admin" | "seller" | "buyer" }) {
   useEffect(() => {
     const token = sessionStorage.getItem("authToken") || "";
     const path = role === "admin" ? "admin/inbox" : role === "seller" ? "seller/orders/inbox" : "notifications";
-    fetch(`http://localhost:3000/api/${path}`, { headers: { Authorization: "Bearer " + token } })
+    fetch(`/api/${path}`, { headers: { Authorization: "Bearer " + token } })
       .then((response) => response.json())
       .then((data) => {
         setMessages(data.messages || data.notifications || []);
@@ -22,7 +22,7 @@ function RoleInbox({ role }: { role: "admin" | "seller" | "buyer" }) {
 
   async function markRead(id: number) {
     const token = sessionStorage.getItem("authToken") || "";
-    await fetch(`http://localhost:3000/api/notifications/${id}/read`, {
+    await fetch(`/api/notifications/${id}/read`, {
       method: "PATCH",
       headers: { Authorization: "Bearer " + token },
     });

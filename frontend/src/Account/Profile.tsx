@@ -25,7 +25,7 @@ function Profile() {
       }
 
       try {
-        const response = await fetch("http://localhost:3000/api/auth/me", {
+        const response = await fetch("/api/auth/me", {
           cache: "no-store",
           headers: {
             Authorization: `Bearer ${token}`,
@@ -46,7 +46,7 @@ function Profile() {
         setStoreName(data.user.storeName || "");
         setRole(data.user.role);
         if (data.user.role === "seller") {
-          const earningsResponse = await fetch("http://localhost:3000/api/seller/orders/earnings", {
+          const earningsResponse = await fetch("/api/seller/orders/earnings", {
             headers: { Authorization: "Bearer " + token },
           });
           if (earningsResponse.ok) setEarnings(await earningsResponse.json());
@@ -82,7 +82,7 @@ function Profile() {
 
     // Update the user's profile in the database 
     try {
-      const response = await fetch("http://localhost:3000/api/auth/me", {
+      const response = await fetch("/api/auth/me", {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",

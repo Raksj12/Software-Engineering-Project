@@ -32,7 +32,7 @@ function isValidPrice(value: string): boolean {
 // Get the logged-in seller's own listings
 async function fetchMyListings() {
   const token = sessionStorage.getItem("authToken");
-  const response = await fetch("http://localhost:3000/api/seller/listings", {
+  const response = await fetch("/api/seller/listings", {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -81,21 +81,21 @@ function SellerHome() {
 
   // Load the genres sellers can choose from
   useEffect(() => {
-    fetch("http://localhost:3000/api/listings/genres")
+    fetch("/api/listings/genres")
       .then((r) => r.json())
       .then((d) => setGenreOptions(d.genres || []))
       .catch(() => setGenreOptions([]));
   }, []);
 
   useEffect(() => {
-    fetch("http://localhost:3000/api/seller/orders/earnings/breakdown", { headers: { Authorization: "Bearer " + (sessionStorage.getItem("authToken") || "") } })
+    fetch("/api/seller/orders/earnings/breakdown", { headers: { Authorization: "Bearer " + (sessionStorage.getItem("authToken") || "") } })
       .then((response) => response.json())
       .then((data) => setEarningsBreakdown(data.breakdown || []))
       .catch(() => setListMessage("Could not load earnings breakdown."));
   }, []);
 
   useEffect(() => {
-    fetch("http://localhost:3000/api/seller/warehouse/config", {
+    fetch("/api/seller/warehouse/config", {
       headers: { Authorization: `Bearer ${sessionStorage.getItem("authToken")}` },
     })
       .then((response) => response.json())
@@ -109,7 +109,7 @@ function SellerHome() {
   }, []);
 
   useEffect(() => {
-    fetch("http://localhost:3000/api/seller/orders/earnings", { headers: { Authorization: "Bearer " + (sessionStorage.getItem("authToken") || "") } })
+    fetch("/api/seller/orders/earnings", { headers: { Authorization: "Bearer " + (sessionStorage.getItem("authToken") || "") } })
       .then((response) => response.json())
       .then(setEarnings)
       .catch(() => setListMessage("Could not load earnings."));
@@ -118,8 +118,8 @@ function SellerHome() {
   useEffect(() => {
     const token = sessionStorage.getItem("authToken");
     Promise.all([
-      fetch("http://localhost:3000/api/seller/orders", { headers: { Authorization: `Bearer ${token}` } }).then((response) => response.json()),
-      fetch("http://localhost:3000/api/seller/orders/refunds", { headers: { Authorization: `Bearer ${token}` } }).then((response) => response.json()),
+      fetch("/api/seller/orders", { headers: { Authorization: `Bearer ${token}` } }).then((response) => response.json()),
+      fetch("/api/seller/orders/refunds", { headers: { Authorization: `Bearer ${token}` } }).then((response) => response.json()),
     ]).then(([orders, refundData]) => {
       setSales(orders.items || []);
       setRefunds(refundData.refunds || []);
@@ -129,19 +129,19 @@ function SellerHome() {
   async function updateSale(sale: Sale, action: "process" | "ship" | "cancel") {
     const token = sessionStorage.getItem("authToken");
     const body = action === "ship" ? { carrier: "USPS", trackingNumber: "DEMO123456" } : action === "cancel" ? { reason: "Unable to fulfill" } : {};
-    const response = await fetch(`http://localhost:3000/api/seller/orders/${sale.orderId}/items/${sale.productId}/${action}`, {
+    const response = await fetch(`/api/seller/orders/${sale.orderId}/items/${sale.productId}/${action}`, {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
     });
     const data = await response.json();
     setListMessage(data.error || (response.ok ? "Order updated." : "Could not update order."));
-    if (response.ok) setSales((await fetch("http://localhost:3000/api/seller/orders", { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json())).items);
+    if (response.ok) setSales((await fetch("/api/seller/orders", { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json())).items);
   }
 
   async function saveWarehouse(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setWarehouseMessage("");
     try {
-      const response = await fetch("http://localhost:3000/api/seller/warehouse/config", {
+      const response = await fetch("/api/seller/warehouse/config", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -165,7 +165,7 @@ function SellerHome() {
   async function testWarehouse() {
     setWarehouseMessage("");
     try {
-      const response = await fetch("http://localhost:3000/api/seller/warehouse/test", {
+      const response = await fetch("/api/seller/warehouse/test", {
         method: "POST",
         headers: { Authorization: `Bearer ${sessionStorage.getItem("authToken")}` },
       });
@@ -178,10 +178,10 @@ function SellerHome() {
 
   async function decideRefund(id: number, decision: "approve" | "reject") {
     const token = sessionStorage.getItem("authToken");
-    const response = await fetch(`http://localhost:3000/api/seller/orders/refunds/${id}/${decision}`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+    const response = await fetch(`/api/seller/orders/refunds/${id}/${decision}`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
     const data = await response.json();
     setListMessage(data.error || (response.ok ? "Refund request updated." : "Could not update refund."));
-    if (response.ok) setRefunds((await fetch("http://localhost:3000/api/seller/orders/refunds", { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json())).refunds);
+    if (response.ok) setRefunds((await fetch("/api/seller/orders/refunds", { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json())).refunds);
   }
 
   async function handleUpload(event: React.FormEvent<HTMLFormElement>) {
@@ -195,7 +195,7 @@ function SellerHome() {
     try {
       let response: Response;
       if (editingListingId) {
-        response = await fetch(`http://localhost:3000/api/seller/listings/${editingListingId}`, {
+        response = await fetch(`/api/seller/listings/${editingListingId}`, {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
@@ -215,7 +215,7 @@ function SellerHome() {
         formData.append("stock", stock);
         if (image) formData.append("image", image);
 
-        response = await fetch("http://localhost:3000/api/seller/listings", {
+        response = await fetch("/api/seller/listings", {
           method: "POST",
           headers: { Authorization: `Bearer ${sessionStorage.getItem("authToken")}` },
           body: formData,
@@ -270,7 +270,7 @@ function SellerHome() {
     if (!window.confirm(`Remove "${listing.title}"? Listings with existing orders cannot be removed.`)) return;
     const token = sessionStorage.getItem("authToken");
     try {
-      const response = await fetch(`http://localhost:3000/api/seller/listings/${listing.id}`, {
+      const response = await fetch(`/api/seller/listings/${listing.id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });

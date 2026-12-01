@@ -15,7 +15,7 @@ function Cart() {
       navigate("/login");
       return;
     }
-    const response = await fetch("http://localhost:3000/api/cart", { headers: { Authorization: `Bearer ${token}` } });
+    const response = await fetch("/api/cart", { headers: { Authorization: `Bearer ${token}` } });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load cart.");
     setCart(data);
@@ -30,7 +30,7 @@ function Cart() {
   }, []);
 
   async function remove(productId: number) {
-    const response = await fetch(`http://localhost:3000/api/cart/${productId}`, {
+    const response = await fetch(`/api/cart/${productId}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -44,7 +44,7 @@ function Cart() {
   }
 
   async function updateQuantity(productId: number, quantity: number) {
-    const response = await fetch(`http://localhost:3000/api/cart/${productId}`, {
+    const response = await fetch(`/api/cart/${productId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + (sessionStorage.getItem("authToken") || "") },
       body: JSON.stringify({ quantity }),

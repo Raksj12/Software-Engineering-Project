@@ -8,7 +8,7 @@ function Inbox() {
 
   useEffect(() => {
     const token = sessionStorage.getItem("authToken") || "";
-    fetch("http://localhost:3000/api/auth/me", { headers: { Authorization: "Bearer " + token } })
+    fetch("/api/auth/me", { headers: { Authorization: "Bearer " + token } })
       .then((response) => response.json())
       .then((data) => setRole(data.user?.role || null))
       .catch(() => setRole(null));

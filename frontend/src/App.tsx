@@ -33,7 +33,7 @@ function RoleBadge() {
       }
 
       try {
-        const response = await fetch("http://localhost:3000/api/auth/me", {
+        const response = await fetch("/api/auth/me", {
           headers: { Authorization: "Bearer " + token },
         });
         if (!response.ok) {
@@ -71,7 +71,7 @@ function CartBadge() {
         return;
       }
 
-      const response = await fetch("http://localhost:3000/api/cart", {
+      const response = await fetch("/api/cart", {
         headers: { Authorization: "Bearer " + token },
       });
       if (!response.ok) {
@@ -108,7 +108,7 @@ function NotificationBadge() {
         return;
       }
 
-      const response = await fetch("http://localhost:3000/api/notifications", {
+      const response = await fetch("/api/notifications", {
         headers: { Authorization: "Bearer " + token },
       });
       if (!response.ok) return;
@@ -135,7 +135,7 @@ function Navigation() {
     async function loadRole() {
       const token = sessionStorage.getItem("authToken");
       if (!token) { setRole(null); return; }
-      const response = await fetch("http://localhost:3000/api/auth/me", { headers: { Authorization: "Bearer " + token } });
+      const response = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + token } });
       if (!response.ok) { setRole(null); return; }
       const data = await response.json();
       setRole(data.user?.role || null);
@@ -173,7 +173,7 @@ function ProtectedPage({ roles, children }: { roles: Role[]; children: ReactNode
 
       try {
         // Check the login token with the backend
-        const response = await fetch("http://localhost:3000/api/auth/me", {
+        const response = await fetch("/api/auth/me", {
           headers: {
             Authorization: `Bearer ${token}`,
           },

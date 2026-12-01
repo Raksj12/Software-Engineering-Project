@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { pool } from "./db.js";
+import { parsePositiveId } from "./validation.js";
 
 const router = Router();
-const id = (v: unknown) => Number.isSafeInteger(Number(v)) && Number(v) > 0;
 
 async function cartId(buyerId: number) {
   const result = await pool.query(
@@ -24,9 +24,9 @@ router.get("/", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
-  const productId = Number(req.body?.productId);
-  const quantity = Number(req.body?.quantity ?? 1);
-  if (!id(productId) || !Number.isInteger(quantity) || quantity < 1) {
+  const productId = parsePositiveId(req.body?.productId);
+  const quantity = req.body?.quantity === undefined ? 1 : req.body.quantity;
+  if (productId === null || typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1) {
     res.status(400).json({ error: "A valid product and quantity are required." }); return;
   }
   const product = await pool.query("SELECT stock FROM products WHERE id=$1 AND status='approved'", [productId]);
@@ -41,9 +41,9 @@ router.post("/", async (req, res) => {
 });
 
 router.patch("/:productId", async (req, res) => {
-  const productId = Number(req.params.productId);
-  const quantity = Number(req.body?.quantity);
-  if (!id(productId) || !Number.isInteger(quantity) || quantity < 1) {
+  const productId = parsePositiveId(req.params.productId);
+  const quantity = req.body?.quantity;
+  if (productId === null || typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1) {
     res.status(400).json({ error: "Quantity must be a positive whole number." }); return;
   }
   const result = await pool.query(
@@ -57,9 +57,14 @@ router.patch("/:productId", async (req, res) => {
 });
 
 router.delete("/:productId", async (req, res) => {
+  const productId = parsePositiveId(req.params.productId);
+  if (productId === null) {
+    res.status(400).json({ error: "Invalid product ID." });
+    return;
+  }
   const result = await pool.query(
     `DELETE FROM cart_items ci USING carts c WHERE ci.cart_id=c.id AND c.buyer_id=$1 AND ci.product_id=$2`,
-    [req.user!.id, Number(req.params.productId)],
+    [req.user!.id, productId],
   );
   if (!result.rowCount) { res.status(404).json({ error: "Cart item not found." }); return; }
   res.status(204).send();

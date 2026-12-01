@@ -4,7 +4,7 @@ import { Navigate } from "react-router-dom";
 function Home() {
   const [role, setRole] = useState<string | null>(null);
   useEffect(() => {
-    fetch("http://localhost:3000/api/auth/me", { headers: { Authorization: "Bearer " + (sessionStorage.getItem("authToken") || "") } })
+    fetch("/api/auth/me", { headers: { Authorization: "Bearer " + (sessionStorage.getItem("authToken") || "") } })
       .then((response) => response.ok ? response.json() : null)
       .then((data) => setRole(data?.user?.role || "login"))
       .catch(() => setRole("login"));

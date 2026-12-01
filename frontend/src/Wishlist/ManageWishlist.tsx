@@ -25,7 +25,7 @@ function ManageWishlist() {
 
     async function loadWishlist() {
       try {
-        const response = await fetch("http://localhost:3000/api/wishlist", {
+        const response = await fetch("/api/wishlist", {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -56,7 +56,7 @@ function ManageWishlist() {
     }
 
     try {
-      const response = await fetch("http://localhost:3000/api/cart", {
+      const response = await fetch("/api/cart", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -92,7 +92,7 @@ function ManageWishlist() {
     }
 
     try {
-      const response = await fetch(`http://localhost:3000/api/wishlist/${book.id}`, {
+      const response = await fetch(`/api/wishlist/${book.id}`, {
         method: "DELETE",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -137,7 +137,7 @@ function ManageWishlist() {
           <div className="wishlist-cover">
             {book.imagePath && (
               <img
-                src={`http://localhost:3000${book.imagePath}`}
+                src={`${book.imagePath}`}
                 alt={`Cover of ${book.title}`}
               />
             )}

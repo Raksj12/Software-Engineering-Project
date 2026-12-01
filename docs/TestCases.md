@@ -1,6 +1,6 @@
 # BookHaven Sprint 4 and Sprint 5 Test Cases
 
-Actual results below reflect the validation performed during Sprint 4 implementation. Browser and Newman cases remain Not Run until those tools are installed and executed against a clean seeded database. Deferred cases are explicitly out of the current MVP scope.
+Automated results reflect the latest backend run against a fresh, seeded PostgreSQL test database. Manual cases marked Pass are recorded manual executions; cases marked Not Run remain pending. Deferred cases are explicitly out of the current MVP scope.
 
 | Test Case ID | Requirement ID(s) | Title | Type (Unit/Integration/E2E/Manual) | Preconditions | Steps | Test Data | Expected Result | Actual Result | Status |
 |---|---|---|---|---|---|---|---|---|---|
@@ -44,6 +44,9 @@ Actual results below reflect the validation performed during Sprint 4 implementa
 
 | Test Case ID | Requirement ID(s) | Title | Type (Unit/Integration/E2E/Manual) | Preconditions | Steps | Test Data | Expected Result | Actual Result | Status |
 |---|---|---|---|---|---|---|---|---|---|
+| TC-037 | SPRINT-5 | Seller-private warehouse configuration | Integration/Security | Two seller accounts and API available | Configure seller A; read config as A and B; attempt buyer access | Seller-specific endpoint and secret | Only seller A sees configuration; secret is not returned; buyer is denied | Automated test confirmed seller isolation, secret redaction, and seller-role restriction | Pass |
+| TC-038 | SPRINT-5 | Malformed JSON rejection | Security | API running | Submit malformed JSON and a JSON array to a mutation endpoint | Invalid JSON payloads | Requests are rejected with 400 before route/database work | Automated requests returned 400 | Pass |
+| TC-039 | SPRINT-5 | Invalid registration data | Security | API running | Submit invalid email, role, password, and name | Invalid registration body | Request is rejected with 400 | Automated request returned 400 | Pass |
 | TC-040 | Sprint 5 extension | Wishlist book details | Manual | Buyer has saved books | Open wishlist | Saved books | Book covers, prices, and stock are displayed | Book information displayed correctly | Pass |
 | TC-041 | Sprint 5 extension | Add to cart from wishlist | Manual | Available book in wishlist | Click Add to Cart | Available book | Book is added to cart | Book appeared in cart | Pass |
 | TC-042 | Sprint 5 extension | Unavailable wishlist book | Manual | Unavailable book in wishlist | Attempt to add book to cart | Unavailable book | Add to Cart is disabled | Button remained disabled | Pass |
@@ -70,3 +73,7 @@ Actual results below reflect the validation performed during Sprint 4 implementa
 | TC-063 | REQ-034 | Refund ownership validation | Integration | Temporary order and another buyer token | Request refund for another buyer's order | Temporary order ID | 404 Not Found | Automated test passed | Pass |
 | TC-064 | REQ-037 | Duplicate refund prevention | Integration | Temporary order with requested refund status | Submit another refund request | Temporary order ID | 409 Conflict | Automated test passed | Pass |
 | TC-065 | REQ-035 | Expired refund rejection | Integration | Temporary expired order | Submit refund after deadline | Expired order ID | API rejects refund request | Automated test passed | Pass |
+| TC-066 | SPRINT-5 | API path, query, header, and webhook config validation | Security/Integration | API available; authenticated role tokens | Submit malformed IDs, filters, invalid forwarded IP, null listing stock, webhook URL schemes/credentials/private IPs, and wrong value types | Invalid path/query/header/config values | Inputs are rejected with 400 or 404 before database or outbound request work | Automated invalid-input requests returned 400; invalid image UUID returned 404 | Pass |
+| TC-067 | SPRINT-5 | Signed fulfillment-change webhook | Integration/Security | Seller has configured local receiver; paid order item is pending | Process the order item and verify event and signature against raw body | Seller signing secret; order item | Fulfillment action delivers the correct event with a valid HMAC signature | Automated receiver verified `order_item.fulfillment_changed` and its signature | Pass |
+| TC-068 | SPRINT-5 | Warehouse delivery failure handling | Integration | Seller endpoint responds with HTTP 503 | Send a test event to the failing endpoint | HTTP 503 response | API reports delivery failure with 502 and logs the non-success status | Automated test received 502 | Pass |
+| TC-069 | SPRINT-5 | Private webhook destination blocked | Security/Integration | Seller configures an HTTPS hostname that resolves to loopback | Send a test event to that destination | `https://localhost` receiver URL | The server rejects the destination before connecting to it | Automated test returned 502 and receiver count did not increase | Pass |

@@ -6,6 +6,8 @@
 |---|---|---|---|
 | 1.0 | 2026-11-08 | Team BookHaven | Initial Sprint 4 test plan covering MVP implementation and verification |
 | 1.1 | 2026-11-29 | Cindy Cardona | Added Sprint 5 wishlist, order history, refund validation, and automated test results |
+| 1.2 | 2026-11-29 | Team BookHaven | Added seller-private warehouse webhook integration, API input validation, and security test evidence |
+| 1.3 | 2026-11-30 | Team BookHaven | Refreshed Sprint 5 test evidence and recorded webhook destination and responsive navigation hardening |
 
 ## 1 Introduction
 
@@ -20,6 +22,8 @@ This plan defines verification for the BookHaven React/Express/PostgreSQL MVP. I
 - Buyer search, wishlist, cart, checkout, order history, and refund requests.
 - Seller fulfillment and refund decisions.
 - Administrator order/refund oversight.
+- Seller-private warehouse webhook configuration and signed event delivery.
+- API request validation and security-focused integration tests.
 - Backend unit/API tests, Postman checks, and critical browser flows.
 
 #### 1.1.2 Out-of-Scope
@@ -65,13 +69,12 @@ Suspend execution when the database cannot start, the API cannot boot, test data
 
 ### 2.5 Test Completeness
 
-Completion requires every REQ-001 through REQ-057 to have an implementation mapping and at least one test case or documented manual check. All automated tests must pass, and unresolved Critical/High defects are prohibited.
-
 Completion requires all in-scope Sprint 4 and Sprint 5 requirements to have an implementation mapping and at least one test case or documented manual check. All automated tests must pass, and unresolved Critical/High defects are prohibited.
 
 ## 3 Test Deliverables
 
 - `backend/tests/*.test.ts`
+- `backend/src/validation.ts`
 - `tests/postman/sprint4_collection.json`
 - `docs/TestCases.md`
 - `docs/RTM.md`
@@ -132,7 +135,22 @@ The post-Sprint-4 additions (comparison, quantity/tax checkout, seller price
 validation, buyer order editing/returns, and administrator order intervention) are implemented but
 still require dedicated seeded integration fixtures before being marked Pass.
 
-## 7 Sprint 5 Buyer Feature Testing
+## 7 Sprint 5 Requirement and Feature Testing
+
+The Sprint 5 work is tracked by assignment source so required work is distinct
+from the group's selected enhancements:
+
+| Assignment source | Requirement/feature | Evidence |
+|---|---|---|
+| TA-assigned | Seller-private warehouse webhooks | `backend/src/warehouse.ts`; TC-037 and TC-067–069 |
+| TA-assigned | Validate request types and values before route/database work | Route validation and shared helpers in `backend/src/validation.ts`; TC-038–039 and TC-066 |
+| TA-assigned | Complete security testing (security testing selected; regression testing is not claimed) | `backend/tests/sprint5.test.ts`; TC-037–039 and TC-066–069 |
+| Group self-assigned 1 | Wishlist usability improvements | TC-040–046 |
+| Group self-assigned 2 | Order-history search, filtering, sorting, and refund-deadline display | TC-047–056 |
+| Group self-assigned 3 | Refund and store-credit workflow | TC-057–065 |
+
+This mapping records the assignment categories from the Sprint 5 brief; it does
+not assign individual team-member ownership.
 
 ### 7.1 Wishlist Testing
 
@@ -162,7 +180,7 @@ Manual testing covered:
 
 ### 7.3 Backend Integration and Security Testing
 
-Six additional integration tests were added to
+Six additional order integration tests were added to
 `backend/tests/orders.test.ts`.
 
 The tests check:
@@ -172,6 +190,13 @@ The tests check:
 - Unauthorized refund requests for another buyer's order.
 - Duplicate refund requests.
 - Expired refund requests.
+
+The Sprint 5 security-focused cases in `backend/tests/sprint5.test.ts` additionally verify:
+- Malformed JSON, JSON arrays, invalid registration data, and invalid path/query/configuration values are rejected.
+- Warehouse configuration access is restricted to sellers and isolated by seller ID; the signing secret is never returned.
+- A real fulfillment change sends the expected event with an HMAC signature, and a non-2xx warehouse response is reported as a failed delivery.
+- Invalid webhook endpoint schemes, URL credentials, and non-boolean enabled values are rejected.
+- Webhook DNS results are checked and pinned to prevent private-network destinations and redirects from reaching internal services.
 
 ### 7.4 Bug Fixes
 
@@ -194,11 +219,14 @@ orders are deleted after testing.
 | Authentication | 5 | 0 |
 | Orders and refunds | 13 | 0 |
 | Reviews | 6 | 0 |
-| Sprint 5 tests | 4 | 0 |
+| Sprint 5 security and webhook tests | 6 | 0 |
 | Wishlist | 5 | 0 |
-| Total | 33 | 0 |
+| Total | 35 | 0 |
 
-All 33 backend automated tests passed locally.
+All 35 backend automated tests passed against a freshly created, seeded
+PostgreSQL test database. The temporary database was removed after the run;
+the existing local database was not changed. The six Sprint 5 tests also pass
+independently.
 
 Manual wishlist, order history, and refund test results
 are documented in `docs/TestCases.md` and
@@ -207,4 +235,5 @@ are documented in `docs/TestCases.md` and
 The automated integration tests require a configured
 test database and seeded buyer account. Full project-wide
 automated browser regression testing has not been verified
-as part of this contribution.
+as part of this contribution. Sprint 5 credit is supported by security
+testing, not a claim of completed browser regression testing.

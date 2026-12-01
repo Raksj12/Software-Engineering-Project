@@ -16,9 +16,11 @@ BookHaven lets sellers list books for sale, lets buyers search, browse, and purc
 - [User Roles](#user-roles)
 - [Current MVP Feature Set](#current-mvp-feature-set)
 - [Sprint Scope](#sprint-scope)
+- [Sprint 5 Completion](#sprint-5-completion)
 - [Tech Stack](#tech-stack)
 - [System Architecture](#system-architecture)
 - [Getting Started](#getting-started)
+- [Deployment](#deployment)
 - [Project Structure](#project-structure)
 - [Nonfunctional Requirements](#nonfunctional-requirements)
 - [Requirements Traceability](#requirements-traceability)
@@ -111,6 +113,31 @@ completion, order history, refunds, and fulfillment are now included in the
 local MVP. Production payment processing and the
 other deferred items are listed in [`docs/SRS_Update.md`](./docs/SRS_Update.md).
 
+## Sprint 5 Completion
+
+Sprint 5 includes the required seller warehouse webhook integration, request
+validation across API routes, and security-focused integration tests. Sellers
+can configure and test their own signed warehouse endpoint; webhook settings
+and signing secrets are private to the authenticated seller.
+
+**TA-assigned requirements:** seller warehouse webhook support, API input
+validation before route/database work, and security testing.
+
+**Group self-assigned enhancements (three):**
+
+1. **Wishlist usability:** book details and stock visibility, add-to-cart
+   actions, unavailable-item handling, and removal confirmation preferences.
+2. **Order history tools:** search by title/order number, refund filtering,
+   date sorting, and visible refund deadlines.
+3. **Refund and store-credit workflow:** refund request validation and
+   decisions, refund destinations, store-credit balance display, and credit
+   use at checkout.
+
+Verification evidence and the current results are recorded in
+[`docs/TestPlan.md`](./docs/TestPlan.md),
+[`docs/TestCases.md`](./docs/TestCases.md), and
+[`docs/TestCase_Results.csv`](./docs/TestCase_Results.csv).
+
 ## Tech Stack
 
 Per the SRS's Operating Environment (§2.4), development and testing run on `localhost`:
@@ -120,11 +147,11 @@ Per the SRS's Operating Environment (§2.4), development and testing run on `loc
 | Frontend | Web client, modern browser (Chrome, Firefox, Safari, Edge — current + previous major version), JavaScript required |
 | Backend | Node.js + Express |
 | Database | PostgreSQL (local instance for development) |
-| Image storage | Local file uploads served by the Express server (e.g., `multer`) |
+| Image storage | Cover images stored in PostgreSQL and served by the Express API |
 | Payments | Development payment-format validation; no real charge is made |
 | Notifications | In-app notifications used by the local MVP |
 
-A hosted production environment (cloud platform or Linux server) hasn't been selected yet and will be chosen once the core application is functional.
+The `render.yaml` Blueprint configures a hosted Render deployment with PostgreSQL and CI-gated continuous deployment from `main`. The service and its public URL must still be provisioned in a Render account.
 
 ## System Architecture
 
@@ -203,7 +230,7 @@ npm run dev
 
 The seed script creates test accounts for each role so you can log in right away. The development credentials are listed below. **For development only.**
 
-The backend runs on `http://localhost:3000` and the Vite frontend runs on `http://localhost:5173`.
+The backend runs on `http://localhost:3000` and the Vite frontend runs on `http://localhost:5173`. The frontend uses relative `/api` URLs, which Vite proxies to the backend during local development.
 
 ### Run the application
 
@@ -238,8 +265,31 @@ Invoke-WebRequest http://localhost:3000/api/health
 ```
 
 The response should contain `"status":"ok"`. Then open
-`http://localhost:5173` in a browser. The frontend calls the API at
-`http://localhost:3000`, so the API must be running first.
+`http://localhost:5173` in a browser. The API must be running first.
+
+## Deployment
+
+The Render Blueprint in [`render.yaml`](./render.yaml) deploys the frontend and
+backend together, provisions PostgreSQL, runs the schema migration before each
+deploy, and deploys commits to `main` only after CI checks pass. Cover images
+are stored in PostgreSQL, so they persist across application deploys.
+
+To provision the live site:
+
+1. Connect the GitHub repository to a Render account and create a Blueprint
+   using `render.yaml`.
+2. Provide `BOOTSTRAP_ADMIN_EMAIL` and a unique `BOOTSTRAP_ADMIN_PASSWORD` of
+   at least 12 characters when prompted. The one-time deployment hook creates
+   the initial administrator; don't run the development seed script in
+   production because it truncates application data.
+3. Wait for the initial deploy, then use the `bookhaven` service URL shown in
+   Render. The service uses Render's paid, always-on web and database plans.
+4. After the one-time admin setup succeeds, remove the bootstrap email and
+   password environment variables from the Render service.
+
+Subsequent pushes to `main` deploy automatically after the repository's CI
+workflow passes. The Render account must be connected and the Blueprint
+provisioned before a public URL exists.
 
 Development accounts:
 
@@ -284,9 +334,14 @@ Each seller can configure a private warehouse endpoint from the Seller Workspace
 Warehouse payloads include an event ID and creation timestamp. Requests use `X-BookHaven-Event` and
 `X-BookHaven-Signature: sha256=<hex-hmac>` headers. Verify the HMAC using the raw JSON request body
 and the seller's private signing secret. HTTP endpoints are accepted only for localhost; production
-integrations must use HTTPS.
+integrations must use HTTPS. Delivery resolves and pins the destination IP, rejects non-public
+addresses and redirects, and times out after five seconds.
 
 API mutation requests reject malformed JSON, arrays, and invalid required fields before database work.
+
+Security-focused integration tests verify malformed and invalid input rejection,
+seller-only access, per-seller configuration isolation, secret redaction, signed
+delivery, and non-success handling when the warehouse endpoint fails.
 
 ### Connection troubleshooting
 
@@ -403,8 +458,9 @@ Every functional requirement in the SRS (REQ-1 through REQ-57) traces back to at
 - [x] Sprint 2: Search & browse, shopping cart & checkout flow
 - [x] Sprint 3 foundation: PostgreSQL schema, authentication/authorization, 404 page, and data population script
 - [x] Sprint 4 MVP: Order fulfillment, returns/refunds, and admin oversight
-- [ ] Later release: Third-party payment gateway, production deployment, and full browser/API automation execution
-- [ ] Production deployment environment selection
+- [x] Render deployment Blueprint with CI-gated continuous deployment
+- [ ] Provision the Render services and publish the live URL
+- [ ] Later release: Third-party payment gateway and full browser/API automation execution
 
 ## Documentation
 

@@ -30,10 +30,9 @@ TC-033,REQ-066,Store-credit visibility,Integration,Implemented,Manual fixture re
 TC-034,REQ-067,Store-credit checkout,Integration,Implemented,Manual fixture required,Atomic credit deduction implemented
 TC-035,REQ-068,Admin operational control center,Component/Integration,Implemented,Manual fixture required,Admin dashboard implemented
 TC-036,REQ-069,Seller operations workspace,Component/Integration,Implemented,Manual fixture required,Seller dashboard implemented
-TC-037,SPRINT-5,Private warehouse webhook,Integration,Pass,backend/tests/sprint5.test.ts,HMAC signature and seller configuration behavior
-TC-038,SPRINT-5,Malformed JSON rejection,Security,Pass,backend/tests/sprint5.test.ts,Malformed JSON and JSON arrays rejected
-TC-039,SPRINT-5,Invalid registration data,Security,Pass,backend/tests/sprint5.test.ts,Email role password and name validation
-
+TC-037,SPRINT-5,Seller-private warehouse configuration,Integration/Security,Pass,backend/tests/sprint5.test.ts,Seller-role restriction; per-seller configuration isolation; signing secret redaction
+TC-038,SPRINT-5,Malformed JSON rejection,Security,Pass,backend/tests/sprint5.test.ts,Malformed JSON and JSON arrays return 400 before route/database work
+TC-039,SPRINT-5,Invalid registration data,Security,Pass,backend/tests/sprint5.test.ts,Invalid registration body returns 400
 TC-040,SPRINT-5,Wishlist book details,Manual,Pass,Browser testing,Covers prices and stock displayed
 TC-041,SPRINT-5,Add to cart from wishlist,Manual,Pass,Browser testing,Book successfully added to cart
 TC-042,SPRINT-5,Unavailable wishlist book,Manual,Pass,Browser testing,Add to Cart button disabled
@@ -60,3 +59,7 @@ TC-062,REQ-036,Whitespace refund reason,Integration,Pass,backend/tests/orders.te
 TC-063,REQ-034,Refund ownership validation,Integration,Pass,backend/tests/orders.test.ts,404 for another buyer order
 TC-064,REQ-037,Duplicate refund prevention,Integration,Pass,backend/tests/orders.test.ts,409 for duplicate refund
 TC-065,REQ-035,Expired refund rejection,Integration,Pass,backend/tests/orders.test.ts,Expired refund rejected
+TC-066,SPRINT-5,API path query header and webhook config validation,Security/Integration,Pass,backend/tests/sprint5.test.ts,Invalid IDs filters forwarded IP null stock URL schemes credentials private IPs and types return 400; malformed image UUID returns 404
+TC-067,SPRINT-5,Signed fulfillment-change webhook,Integration/Security,Pass,backend/tests/sprint5.test.ts,Receiver verified order_item.fulfillment_changed event and HMAC signature after a real seller fulfillment action
+TC-068,SPRINT-5,Warehouse delivery failure handling,Integration,Pass,backend/tests/sprint5.test.ts,HTTP 503 from warehouse returns API 502 and logs failure
+TC-069,SPRINT-5,Private webhook destination blocked,Security/Integration,Pass,backend/tests/sprint5.test.ts,Private DNS destination returned 502 without reaching local receiver

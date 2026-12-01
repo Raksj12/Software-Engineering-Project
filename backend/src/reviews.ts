@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { pool } from "./db.js";
+import { parsePositiveId } from "./validation.js";
 
 const router = Router();
 
@@ -50,20 +51,19 @@ router.post("/", async (req, res, next) => {
       return;
     }
 
-    const { productId, rating, body } = req.body;
+    const { productId, rating, body } = req.body ?? {};
 
-    // Make sure all fields are valid
     if (
-      !Number.isSafeInteger(productId) ||
-      productId <= 0 ||
+      parsePositiveId(productId) === null ||
       !Number.isInteger(rating) ||
       rating < 1 ||
       rating > 5 ||
       typeof body !== "string" ||
-      !body.trim()
+      !body.trim() ||
+      body.trim().length > 5000
     ) {
       res.status(400).json({
-        error: "A book, rating from 1 to 5, and written review are required.",
+        error: "A valid book, rating from 1 to 5, and review of 1 to 5000 characters are required.",
       });
       return;
     }

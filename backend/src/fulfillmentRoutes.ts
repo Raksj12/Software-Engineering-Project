@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { pool } from "./db.js";
 import { createNotification, notifyAdmins } from "./notifications.js";
 import { sendWarehouseEvent } from "./warehouse.js";
+import { boundedText, parsePositiveId } from "./validation.js";
 
 export const fulfillmentRouter = Router();
 
@@ -44,8 +45,8 @@ fulfillmentRouter.get("/inbox", async (req, res) => {
 
 fulfillmentRouter.post("/refunds/:id/:decision", async (req, res) => {
   const decision = req.params.decision === "approve" ? "approved" : req.params.decision === "reject" ? "rejected" : "";
-  const refundId = Number(req.params.id);
-  if (!decision || !Number.isInteger(refundId) || refundId < 1) { res.status(400).json({ error: "Invalid refund decision." }); return; }
+  const refundId = parsePositiveId(req.params.id);
+  if (!decision || refundId === null) { res.status(400).json({ error: "Invalid refund decision." }); return; }
   const client = await pool.connect();
   let row: { orderId: number; buyerId: number; refundMethod: string; refundAmount: string };
   try {
@@ -147,9 +148,9 @@ async function moveItem(
   extra: { carrier?: string; tracking?: string; reason?: string },
   message: (title: string) => string,
 ): Promise<void> {
-  const orderId = Number(req.params.orderId);
-  const productId = Number(req.params.productId);
-  if (!Number.isInteger(orderId) || !Number.isInteger(productId)) {
+  const orderId = parsePositiveId(req.params.orderId);
+  const productId = parsePositiveId(req.params.productId);
+  if (orderId === null || productId === null) {
     res.status(400).json({ error: "Invalid order or product id." });
     return;
   }
@@ -202,9 +203,9 @@ fulfillmentRouter.post("/:orderId/items/:productId/process", async (req, res) =>
 
 // processing -> shipped (carrier + tracking required)
 fulfillmentRouter.post("/:orderId/items/:productId/ship", async (req, res) => {
-  const carrier = typeof req.body?.carrier === "string" ? req.body.carrier.trim() : "";
-  const tracking = typeof req.body?.trackingNumber === "string" ? req.body.trackingNumber.trim() : "";
-  if (!carrier || !tracking || carrier.length > 100 || tracking.length > 100) {
+  const carrier = boundedText(req.body?.carrier, 1, 100);
+  const tracking = boundedText(req.body?.trackingNumber, 1, 100);
+  if (carrier === null || tracking === null) {
     res.status(400).json({ error: "carrier and trackingNumber are required." });
     return;
   }
@@ -214,8 +215,8 @@ fulfillmentRouter.post("/:orderId/items/:productId/ship", async (req, res) => {
 
 // pending/processing -> cancelled (reason required, not after shipping)
 fulfillmentRouter.post("/:orderId/items/:productId/cancel", async (req, res) => {
-  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
-  if (!reason || reason.length > 500) {
+  const reason = boundedText(req.body?.reason, 1, 500);
+  if (reason === null) {
     res.status(400).json({ error: "A cancellation reason is required." });
     return;
   }

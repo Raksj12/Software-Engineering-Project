@@ -20,7 +20,7 @@ type BuyerAccount = { storeCredit: string };
 async function fetchBooks(query: string, field: string, genre = "", sort = "title-asc", page = 1, limit = 12) {
   const params = new URLSearchParams({ q: query, field, sort, page: String(page), limit: String(limit) });
   if (genre) params.set("genre", genre);
-  const response = await fetch(`http://localhost:3000/api/listings?${params}`);
+  const response = await fetch(`/api/listings?${params}`);
   const data = await response.json();
 
   if (!response.ok) {
@@ -62,7 +62,7 @@ function BuyerHome() {
 
   // Load the list of genres for the browse buttons
   useEffect(() => {
-    fetch("http://localhost:3000/api/listings/genres")
+    fetch("/api/listings/genres")
       .then((r) => r.json())
       .then((d) => setGenres(d.genres || []))
       .catch(() => setGenres([]));
@@ -70,7 +70,7 @@ function BuyerHome() {
 
   useEffect(() => {
     const token = sessionStorage.getItem("authToken");
-    fetch("http://localhost:3000/api/buyer/account", { headers: { Authorization: "Bearer " + (token || "") } })
+    fetch("/api/buyer/account", { headers: { Authorization: "Bearer " + (token || "") } })
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not load store credit.");
@@ -151,7 +151,7 @@ function BuyerHome() {
   async function addToCart(book: Book) {
     const quantity = cartQuantities[book.id] || 1;
     try {
-      const response = await fetch("http://localhost:3000/api/cart", {
+      const response = await fetch("/api/cart", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -257,7 +257,7 @@ function BuyerHome() {
           <li className={`book-card ${compareIds.includes(book.id) ? "book-card-selected" : ""}`} key={book.id}>
             {book.imagePath && (
               <Link to={`/buyer/books/${book.id}`}>
-                <img className="book-cover" src={`http://localhost:3000${book.imagePath}`} alt={`Cover of ${book.title}`} />
+                <img className="book-cover" src={`${book.imagePath}`} alt={`Cover of ${book.title}`} />
               </Link>
             )}
             {!book.imagePath && <div className="book-cover">No cover image</div>}

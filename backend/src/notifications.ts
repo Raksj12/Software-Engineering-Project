@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { pool } from "./db.js";
+import { parsePositiveId } from "./validation.js";
 
 export async function createNotification(userId: number, message: string): Promise<void> {
   await pool.query("INSERT INTO notifications (user_id, message) VALUES ($1, $2)", [userId, message]);
@@ -22,9 +23,14 @@ notificationsRouter.get("/", async (req, res) => {
 });
 
 notificationsRouter.patch("/:id/read", async (req, res) => {
+  const notificationId = parsePositiveId(req.params.id);
+  if (notificationId === null) {
+    res.status(400).json({ error: "Invalid notification ID." });
+    return;
+  }
   const result = await pool.query(
     "UPDATE notifications SET is_read = TRUE WHERE id = $1 AND user_id = $2 RETURNING id",
-    [Number(req.params.id), req.user!.id],
+    [notificationId, req.user!.id],
   );
   if (!result.rowCount) {
     res.status(404).json({ error: "Notification not found." });

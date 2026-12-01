@@ -28,8 +28,6 @@ CREATE TABLE IF NOT EXISTS products (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-ALTER TABLE products DROP COLUMN IF EXISTS listing_type;
-ALTER TABLE products DROP COLUMN IF EXISTS digital_url;
 
 CREATE TABLE IF NOT EXISTS wishlists (
   buyer_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -160,7 +158,6 @@ SET refund_amount = o.total_amount
 FROM orders o
 WHERE o.id = rr.order_id AND rr.refund_amount = 0 AND o.total_amount > 0;
 CREATE INDEX IF NOT EXISTS refund_requests_status_idx ON refund_requests(status);
-DROP TABLE IF EXISTS digital_deliveries;
 
 CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications(user_id);
 

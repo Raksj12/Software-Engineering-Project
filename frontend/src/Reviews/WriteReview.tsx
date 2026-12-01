@@ -21,7 +21,7 @@ function WriteReview() {
     async function loadBooks() {
       try {
         const response = await fetch(
-          "http://localhost:3000/api/reviews/eligible",
+          "/api/reviews/eligible",
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -54,7 +54,7 @@ function WriteReview() {
     }
 
     try {
-      const response = await fetch("http://localhost:3000/api/reviews", {
+      const response = await fetch("/api/reviews", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

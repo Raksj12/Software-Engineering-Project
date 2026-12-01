@@ -20,7 +20,7 @@ function CompareBooks() {
   const [message, setMessage] = useState("Loading comparison...");
 
   useEffect(() => {
-    fetch(`http://localhost:3000/api/listings/compare?ids=${encodeURIComponent(params.get("ids") || "")}`)
+    fetch(`/api/listings/compare?ids=${encodeURIComponent(params.get("ids") || "")}`)
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not compare books.");

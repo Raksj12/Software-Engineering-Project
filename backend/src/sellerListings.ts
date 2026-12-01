@@ -3,6 +3,7 @@ import { pool } from "./db.js";
 import { isValidIsbn } from "./isbn.js";
 import { detectImageType, saveImage, uploadImage } from "./images.js";
 import { notifyAdmins } from "./notifications.js";
+import { boundedText, parsePositiveId } from "./validation.js";
 
 export const sellerListingsRouter = Router();
 
@@ -17,6 +18,12 @@ const parsePrice = (value: unknown): number | null => {
   if (!/^\d+(\.\d{1,2})?$/.test(raw)) return null;
   const price = Number(raw);
   return Number.isFinite(price) && price > 0 ? price : null;
+};
+const parseStock = (value: unknown): number | null => {
+  const raw = typeof value === "number" ? String(value) : text(value);
+  if (!/^\d+$/.test(raw)) return null;
+  const stock = Number(raw);
+  return Number.isSafeInteger(stock) && stock >= 0 ? stock : null;
 };
 
 // Returns the canonical genre name from the genres table, or null if it isn't listed
@@ -35,15 +42,16 @@ sellerListingsRouter.get("/", async (req, res) => {
 });
 
 sellerListingsRouter.patch("/:id", async (req, res) => {
-  const listingId = Number(req.params.id);
-  if (!Number.isInteger(listingId) || listingId < 1) { res.status(400).json({ error: "Invalid listing id." }); return; }
+  const listingId = parsePositiveId(req.params.id);
+  if (listingId === null) { res.status(400).json({ error: "Invalid listing id." }); return; }
   const body = req.body ?? {};
-  const title = text(body.title), author = text(body.author), genre = text(body.genre), description = text(body.description);
+  const title = boundedText(body.title, 1, 200), author = boundedText(body.author, 1, 200);
+  const genre = boundedText(body.genre, 1, 100), description = boundedText(body.description, 1, 5000);
   const isbn = text(body.isbn).replace(/[-\s]/g, "");
   const condition = text(body.condition).toLowerCase();
-  const price = parsePrice(body.price), stock = Number(body.stock);
-  if (!title || !author || !isbn || !genre || !description || !CONDITIONS.includes(condition) ||
-      price === null || !Number.isInteger(stock) || stock < 0) {
+  const price = parsePrice(body.price), stock = parseStock(body.stock);
+  if (title === null || author === null || !isbn || isbn.length > 20 || genre === null || description === null ||
+      !CONDITIONS.includes(condition) || price === null || stock === null) {
     res.status(400).json({ error: "Enter a valid price greater than 0 with no more than two decimal places (for example, 12.99)." }); return;
   }
   if (!isValidIsbn(isbn)) {
@@ -64,8 +72,8 @@ sellerListingsRouter.patch("/:id", async (req, res) => {
 });
 
 sellerListingsRouter.delete("/:id", async (req, res) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id < 1) { res.status(400).json({ error: "Invalid listing id." }); return; }
+  const id = parsePositiveId(req.params.id);
+  if (id === null) { res.status(400).json({ error: "Invalid listing id." }); return; }
   const result = await pool.query("DELETE FROM products WHERE id=$1 AND seller_id=$2 AND NOT EXISTS (SELECT 1 FROM order_items WHERE product_id=$1) RETURNING id", [id, req.user!.id]);
   if (!result.rowCount) { res.status(409).json({ error: "Listing not found or has existing orders." }); return; }
   res.status(204).send();
@@ -75,16 +83,16 @@ sellerListingsRouter.delete("/:id", async (req, res) => {
 // Sent as multipart/form-data so an optional cover image can be included.
 sellerListingsRouter.post("/", uploadImage, async (req, res) => {
   const body = req.body ?? {};
-  const title = text(body.title);
-  const author = text(body.author);
+  const title = boundedText(body.title, 1, 200);
+  const author = boundedText(body.author, 1, 200);
   const isbn = text(body.isbn).replace(/[-\s]/g, "");
-  const genre = text(body.genre);
+  const genre = boundedText(body.genre, 1, 100);
   const condition = text(body.condition).toLowerCase();
-  const description = text(body.description);
+  const description = boundedText(body.description, 1, 5000);
   const price = parsePrice(body.price);
-  const stock = text(String(body.stock ?? "")) === "" ? NaN : Number(body.stock);
+  const stock = parseStock(body.stock);
 
-  if (!title || !author || !genre || !description) {
+  if (title === null || author === null || genre === null || description === null || !isbn || isbn.length > 20) {
     res.status(400).json({ error: "Title, author, genre, and description are required." });
     return;
   }
@@ -105,7 +113,7 @@ sellerListingsRouter.post("/", uploadImage, async (req, res) => {
     res.status(400).json({ error: "Enter a valid price greater than 0 with no more than two decimal places (for example, 12.99)." });
     return;
   }
-  if (!Number.isInteger(stock) || stock < 0) {
+  if (stock === null) {
     res.status(400).json({ error: "Stock must be a whole number of 0 or more." });
     return;
   }

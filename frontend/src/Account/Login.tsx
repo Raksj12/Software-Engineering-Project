@@ -17,7 +17,7 @@ function Login() {
 
     // Send the login information to the backend
     try {
-      const response = await fetch("http://localhost:3000/api/auth/login", {
+      const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -57,7 +57,7 @@ function Login() {
 
     try {
       if (token) {
-        await fetch("http://localhost:3000/api/auth/logout", {
+        await fetch("/api/auth/logout", {
           method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,

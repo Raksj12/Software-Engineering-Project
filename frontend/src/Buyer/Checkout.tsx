@@ -27,7 +27,7 @@ function Checkout() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    fetch("http://localhost:3000/api/buyer/account", { headers: { Authorization: "Bearer " + (token || "") } })
+    fetch("/api/buyer/account", { headers: { Authorization: "Bearer " + (token || "") } })
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Could not load store credit.");
@@ -38,7 +38,7 @@ function Checkout() {
 
   useEffect(() => {
     const params = new URLSearchParams({ taxState, useStoreCredit: String(useStoreCredit) });
-    fetch(`http://localhost:3000/api/orders/checkout-summary?${params}`, {
+    fetch(`/api/orders/checkout-summary?${params}`, {
       headers: { Authorization: "Bearer " + (token || "") },
     })
       .then(async (response) => {
@@ -52,7 +52,7 @@ function Checkout() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const response = await fetch("http://localhost:3000/api/orders/checkout", {
+    const response = await fetch("/api/orders/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ shippingAddress, taxState, card, useStoreCredit }),

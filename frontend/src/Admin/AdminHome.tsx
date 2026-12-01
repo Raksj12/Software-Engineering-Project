@@ -20,7 +20,7 @@ type Word = { id: number; phrase: string };
 const authHeaders = () => ({ Authorization: "Bearer " + (sessionStorage.getItem("authToken") || "") });
 
 async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(`http://localhost:3000${path}`, { headers: authHeaders() });
+  const response = await fetch(`${path}`, { headers: authHeaders() });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Could not load admin data.");
   return data as T;
@@ -55,7 +55,7 @@ function AdminHome() {
   }, []);
 
   async function post(path: string, body?: unknown) {
-    const response = await fetch(`http://localhost:3000${path}`, {
+    const response = await fetch(`${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...authHeaders() },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -100,7 +100,7 @@ function AdminHome() {
   }
 
   async function removePhrase(id: number) {
-    const response = await fetch(`http://localhost:3000/api/admin/prohibited-words/${id}`, { method: "DELETE", headers: authHeaders() });
+    const response = await fetch(`/api/admin/prohibited-words/${id}`, { method: "DELETE", headers: authHeaders() });
     if (!response.ok) {
       const data = await response.json();
       setMessage(data.error || "Could not remove safety phrase.");

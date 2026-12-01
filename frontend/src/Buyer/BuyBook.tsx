@@ -20,7 +20,7 @@ type Order = {
 
 // Get the book being bought
 async function fetchBook(id: string) {
-  const response = await fetch(`http://localhost:3000/api/listings/${id}`);
+  const response = await fetch(`/api/listings/${id}`);
   const data = await response.json();
 
   if (!response.ok) {
@@ -63,7 +63,7 @@ function BuyBook() {
 
     // Send the order and card details to the backend
     try {
-      const response = await fetch("http://localhost:3000/api/orders", {
+      const response = await fetch("/api/orders", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

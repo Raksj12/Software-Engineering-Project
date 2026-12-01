@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { pool } from "./db.js";
 import { createNotification, notifyAdmins } from "./notifications.js";
 import { isValidIsbn } from "./isbn.js";
+import { boundedText, parsePositiveId } from "./validation.js";
 
 export const adminRouter = Router();
 
@@ -25,8 +26,8 @@ async function logAction(adminId: number, action: string, targetType: string, ta
 }
 
 const parseId = (req: Request, res: Response): number | null => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id < 1) {
+  const id = parsePositiveId(req.params.id);
+  if (id === null) {
     res.status(400).json({ error: "Invalid id." });
     return null;
   }
@@ -36,7 +37,13 @@ const parseId = (req: Request, res: Response): number | null => {
 /* ---------- Accounts ---------- */
 
 adminRouter.get("/users", async (req, res) => {
-  const status = typeof req.query.status === "string" ? req.query.status : null;
+  const allowedStatuses = ["pending", "approved", "disabled"];
+  const statusInput = req.query.status;
+  const status = statusInput === undefined ? null : typeof statusInput === "string" ? statusInput : "";
+  if (status !== null && !allowedStatuses.includes(status)) {
+    res.status(400).json({ error: "Invalid user status filter." });
+    return;
+  }
   const result = await pool.query(
     `SELECT id, email, full_name AS "fullName", role, status, created_at AS "createdAt"
      FROM users WHERE ($1::text IS NULL OR status = $1) ORDER BY created_at`,
@@ -79,7 +86,13 @@ function withFlags(row: any) {
 
 // Queue, oldest submission first
 adminRouter.get(["/products", "/listings"], async (req, res) => {
-  const status = typeof req.query.status === "string" ? req.query.status.toLowerCase() : "pending";
+  const allowedStatuses = ["pending", "approved", "rejected", "archived"];
+  const statusInput = req.query.status;
+  const status = statusInput === undefined ? "pending" : typeof statusInput === "string" ? statusInput.toLowerCase() : "";
+  if (!allowedStatuses.includes(status)) {
+    res.status(400).json({ error: "Invalid listing status filter." });
+    return;
+  }
   const result = await pool.query(
     `SELECT ${LISTING_COLUMNS} FROM products p JOIN users u ON u.id = p.seller_id
      WHERE p.status = $1 ORDER BY p.created_at ASC`,
@@ -136,8 +149,8 @@ adminRouter.post(["/products/:id/approve", "/listings/:id/approve"], async (req,
 adminRouter.post(["/products/:id/reject", "/listings/:id/reject"], async (req, res) => {
   const id = parseId(req, res);
   if (id === null) return;
-  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
-  if (!reason) {
+  const reason = boundedText(req.body?.reason, 1, 500);
+  if (reason === null) {
     res.status(400).json({ error: "A rejection reason is required." });
     return;
   }
@@ -181,9 +194,9 @@ adminRouter.get("/prohibited-words", async (_req, res) => {
 });
 
 adminRouter.post("/prohibited-words", async (req, res) => {
-  const phrase = typeof req.body?.phrase === "string" ? req.body.phrase.trim().toLowerCase() : "";
+  const phrase = boundedText(req.body?.phrase, 1, 200)?.toLowerCase();
   if (!phrase) {
-    res.status(400).json({ error: "A word or phrase is required." });
+    res.status(400).json({ error: "A word or phrase of at most 200 characters is required." });
     return;
   }
   try {
@@ -230,7 +243,13 @@ adminRouter.delete("/prohibited-words/:id", async (req, res) => {
 });
 
 adminRouter.get("/orders", async (req, res) => {
-  const status = typeof req.query.status === "string" ? req.query.status : null;
+  const allowedStatuses = ["pending", "paid", "processing", "shipped", "delivered", "cancelled", "refunded"];
+  const statusInput = req.query.status;
+  const status = statusInput === undefined ? null : typeof statusInput === "string" ? statusInput : "";
+  if (status !== null && !allowedStatuses.includes(status)) {
+    res.status(400).json({ error: "Invalid order status filter." });
+    return;
+  }
   const result = await pool.query(
     `SELECT o.id, o.buyer_id AS "buyerId", u.email AS "buyerEmail", o.status,
             o.total_amount AS "totalAmount", o.shipping_address AS "shippingAddress",
@@ -253,8 +272,8 @@ adminRouter.get("/refunds", async (_req, res) => {
 
 adminRouter.post("/refunds/:id/:decision", async (req, res) => {
   const decision = req.params.decision === "approve" ? "approved" : req.params.decision === "reject" ? "rejected" : "";
-  const id = Number(req.params.id);
-  if (!decision || !Number.isInteger(id) || id < 1) { res.status(400).json({ error: "Invalid refund decision." }); return; }
+  const id = parsePositiveId(req.params.id);
+  if (!decision || id === null) { res.status(400).json({ error: "Invalid refund decision." }); return; }
   const client = await pool.connect();
   try {
     await client.query("BEGIN");

@@ -1,6 +1,8 @@
 import { Router } from "express";
+import { isIP } from "node:net";
 import { pool } from "./db.js";
 import { createNotification, notifyAdmins } from "./notifications.js";
+import { boundedText, parsePositiveId } from "./validation.js";
 
 export const ordersRouter = Router();
 
@@ -16,15 +18,22 @@ const TAX_RATES: Record<string, number> = {
   VT: 0.06, VA: 0.043, WA: 0.065, WV: 0.06, WI: 0.05, WY: 0.04,
 };
 
-function clientIp(req: { headers: Record<string, string | string[] | undefined>; socket: { remoteAddress?: string } }): string | null {
+type ClientIpResult = { valid: true; address: string | null } | { valid: false };
+
+function clientIp(req: { headers: Record<string, string | string[] | undefined>; socket: { remoteAddress?: string } }): ClientIpResult {
   const forwarded = req.headers["x-forwarded-for"];
-  const value = Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(",")[0];
-  return (value || req.socket.remoteAddress || "").trim() || null;
+  const hasForwardedHeader = forwarded !== undefined;
+  const candidate = hasForwardedHeader
+    ? Array.isArray(forwarded) ? forwarded[0] : forwarded.split(",")[0]
+    : req.socket.remoteAddress;
+  if (candidate === undefined) return { valid: !hasForwardedHeader, address: null };
+  const address = candidate.trim();
+  if (!address || isIP(address) === 0) return { valid: false };
+  return { valid: true, address };
 }
 
-function resolveTaxState(req: Parameters<typeof clientIp>[0], requestedState: unknown): string {
+function resolveTaxState(requestedState: unknown, ip: string | null): string {
   const requested = text(requestedState).toUpperCase();
-  const ip = clientIp(req);
   const configured = process.env.IP_STATE_MAP?.split(",").map((entry) => entry.trim().split(":"));
   const mapped = configured?.find(([address]) => address === ip)?.[1]?.toUpperCase();
   const state = mapped || requested;
@@ -35,11 +44,21 @@ function resolveTaxState(req: Parameters<typeof clientIp>[0], requestedState: un
 }
 
 ordersRouter.get("/checkout-summary", async (req, res) => {
+  const creditInput = req.query.useStoreCredit;
+  if (creditInput !== undefined && creditInput !== "true" && creditInput !== "false") {
+    res.status(400).json({ error: "useStoreCredit must be true or false." });
+    return;
+  }
+  const requestIp = clientIp(req);
+  if (!requestIp.valid) {
+    res.status(400).json({ error: "Invalid client IP address." });
+    return;
+  }
   let taxState: string;
-  try { taxState = resolveTaxState(req, req.query.taxState); } catch (error) {
+  try { taxState = resolveTaxState(req.query.taxState, requestIp.address); } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : "A valid tax state is required." }); return;
   }
-  const useStoreCredit = req.query.useStoreCredit === "true";
+  const useStoreCredit = creditInput === "true";
   const result = await pool.query(
     `SELECT p.title, p.price, ci.quantity
      FROM carts c
@@ -89,10 +108,10 @@ ordersRouter.get("/", async (req, res) => {
 });
 
 ordersRouter.post("/:orderId/refund", async (req, res) => {
-  const orderId = Number(req.params.orderId);
-  const reason = text(req.body?.reason);
+  const orderId = parsePositiveId(req.params.orderId);
+  const reason = boundedText(req.body?.reason, 1, 1000);
   const refundMethod = req.body?.refundMethod === "store_credit" ? "store_credit" : req.body?.refundMethod === "original_payment" ? "original_payment" : "";
-  if (!Number.isInteger(orderId) || orderId < 1 || !reason || !refundMethod) {
+  if (orderId === null || reason === null || !refundMethod) {
     res.status(400).json({ error: "A valid order, refund reason, and refund method are required." }); return;
   }
   const result = await pool.query(
@@ -125,9 +144,9 @@ ordersRouter.post("/:orderId/refund", async (req, res) => {
 });
 
 ordersRouter.patch("/:orderId", async (req, res) => {
-  const orderId = Number(req.params.orderId);
-  const shippingAddress = text(req.body?.shippingAddress);
-  if (!Number.isInteger(orderId) || orderId < 1 || !shippingAddress) {
+  const orderId = parsePositiveId(req.params.orderId);
+  const shippingAddress = boundedText(req.body?.shippingAddress, 1, 500);
+  if (orderId === null || shippingAddress === null) {
     res.status(400).json({ error: "A valid order and shipping address are required." });
     return;
   }
@@ -148,12 +167,12 @@ ordersRouter.patch("/:orderId", async (req, res) => {
 // Simulated payment gateway: format and expiry checks only. No real charge is made.
 // The full card number, expiry, and CVV are never stored. Only the brand and last four digits are kept.
 function cardError(card: Record<string, unknown>): string | null {
-  const name = text(card.name);
+  const name = boundedText(card.name, 1, 100);
   const number = text(card.number).replace(/[\s-]/g, "");
   const expiry = text(card.expiry);
   const cvv = text(card.cvv);
 
-  if (!name) return "Cardholder name is required.";
+  if (name === null) return "Cardholder name must be 1 to 100 characters.";
   if (!/^\d{12,19}$/.test(number)) return "Card number must be 12 to 19 digits.";
   if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) return "Expiry must be in MM/YY format.";
   if (!/^\d{3,4}$/.test(cvv)) return "CVV must be 3 or 4 digits.";
@@ -184,24 +203,29 @@ function cardLast4(card: Record<string, unknown>): string {
 
 // Buy now: one book, paid immediately
 ordersRouter.post("/", async (req, res) => {
+  const requestIp = clientIp(req);
+  if (!requestIp.valid) {
+    res.status(400).json({ error: "Invalid client IP address." });
+    return;
+  }
   const body = req.body ?? {};
-  const productId = Number(body.productId);
-  const quantity = Number(body.quantity);
-  const shippingAddress = text(body.shippingAddress);
+  const productId = body.productId;
+  const quantity = body.quantity;
+  const shippingAddress = boundedText(body.shippingAddress, 1, 500);
   let taxState: string;
-  try { taxState = resolveTaxState(req, body.taxState); } catch (error) {
+  try { taxState = resolveTaxState(body.taxState, requestIp.address); } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : "A valid tax state is required." }); return;
   }
 
-  if (!Number.isInteger(productId) || productId < 1) {
+  if (typeof productId !== "number" || !Number.isSafeInteger(productId) || productId < 1) {
     res.status(400).json({ error: "Invalid book." });
     return;
   }
-  if (!Number.isInteger(quantity) || quantity < 1) {
+  if (typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity < 1) {
     res.status(400).json({ error: "Quantity must be at least 1." });
     return;
   }
-  if (!shippingAddress) {
+  if (shippingAddress === null) {
     res.status(400).json({ error: "Shipping address is required." });
     return;
   }
@@ -242,7 +266,7 @@ ordersRouter.post("/", async (req, res) => {
     const order = await client.query(
       `INSERT INTO orders (buyer_id, status, total_amount, shipping_address, tax_state, tax_rate, tax_amount, ip_address, card_last4, card_brand)
        VALUES ($1, 'paid', $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, created_at AS "createdAt"`,
-      [req.user!.id, total, shippingAddress, taxState, taxRate, taxAmount, clientIp(req), cardLast4(body.card ?? {}), cardBrand(body.card ?? {})],
+      [req.user!.id, total, shippingAddress, taxState, taxRate, taxAmount, requestIp.address, cardLast4(body.card ?? {}), cardBrand(body.card ?? {})],
     );
     const orderId = order.rows[0].id;
 
@@ -283,13 +307,23 @@ ordersRouter.post("/", async (req, res) => {
 });
 
 ordersRouter.post("/checkout", async (req, res) => {
-  const shippingAddress = text(req.body?.shippingAddress);
-  const useStoreCredit = req.body?.useStoreCredit === true;
+  const requestIp = clientIp(req);
+  if (!requestIp.valid) {
+    res.status(400).json({ error: "Invalid client IP address." });
+    return;
+  }
+  const shippingAddress = boundedText(req.body?.shippingAddress, 1, 500);
+  const useStoreCreditInput = req.body?.useStoreCredit;
+  if (useStoreCreditInput !== undefined && typeof useStoreCreditInput !== "boolean") {
+    res.status(400).json({ error: "useStoreCredit must be a boolean." });
+    return;
+  }
+  const useStoreCredit = useStoreCreditInput === true;
   let taxState: string;
-  try { taxState = resolveTaxState(req, req.body?.taxState); } catch (error) {
+  try { taxState = resolveTaxState(req.body?.taxState, requestIp.address); } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : "A valid tax state is required." }); return;
   }
-  if (!shippingAddress) { res.status(400).json({ error: "Shipping address is required." }); return; }
+  if (shippingAddress === null) { res.status(400).json({ error: "Shipping address must be 1 to 500 characters." }); return; }
 
   const client = await pool.connect();
   try {
@@ -358,7 +392,7 @@ ordersRouter.post("/checkout", async (req, res) => {
                            store_credit_applied, payment_amount, card_last4, card_brand)
        VALUES ($1, 'paid', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        RETURNING id, created_at AS "createdAt"`,
-      [req.user!.id, total, shippingAddress, taxState, taxRate, taxAmount, clientIp(req), storeCreditApplied, paymentAmount, savedLast4, savedBrand],
+      [req.user!.id, total, shippingAddress, taxState, taxRate, taxAmount, requestIp.address, storeCreditApplied, paymentAmount, savedLast4, savedBrand],
     );
 
     for (const item of cart.rows) {

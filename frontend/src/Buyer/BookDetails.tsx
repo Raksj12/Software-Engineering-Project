@@ -18,7 +18,7 @@ type Review = { id: number; rating: number; body: string; createdAt: string; buy
 
 // Get one published book by its id
 async function fetchBook(id: string) {
-  const response = await fetch(`http://localhost:3000/api/listings/${id}`);
+  const response = await fetch(`/api/listings/${id}`);
   const data = await response.json();
 
   if (!response.ok) {
@@ -47,7 +47,7 @@ function BookDetails() {
         setBook(null);
         setMessage(error instanceof TypeError ? "Could not connect to the server." : error.message);
       });
-    fetch(`http://localhost:3000/api/products/${id}/reviews`)
+    fetch(`/api/products/${id}/reviews`)
       .then((response) => response.json())
       .then((data) => {
         setReviews(data.reviews || []);
@@ -58,7 +58,7 @@ function BookDetails() {
 
   async function addToCart() {
     const token = sessionStorage.getItem("authToken");
-    const response = await fetch("http://localhost:3000/api/cart", {
+    const response = await fetch("/api/cart", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ productId: Number(id), quantity }),
@@ -71,7 +71,7 @@ function BookDetails() {
   async function addToWishlist() {
     const token = sessionStorage.getItem("authToken");
     try {
-      const response = await fetch("http://localhost:3000/api/wishlist", {
+      const response = await fetch("/api/wishlist", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ productId: Number(id) }),
@@ -95,7 +95,7 @@ function BookDetails() {
       {book && (
         <div className="detail-layout" style={{ marginTop: "28px" }}>
           {book.imagePath && (
-            <img className="detail-cover" src={`http://localhost:3000${book.imagePath}`} alt={`Cover of ${book.title}`} />
+            <img className="detail-cover" src={`${book.imagePath}`} alt={`Cover of ${book.title}`} />
           )}
           {!book.imagePath && <div className="book-cover detail-cover">No cover image</div>}
           <div className="detail-info">
