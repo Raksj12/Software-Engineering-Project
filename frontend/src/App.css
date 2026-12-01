@@ -785,6 +785,20 @@ button.danger {
   min-width: 120px;
 }
 
+.admin-account-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.admin-account-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .admin-phrase-form {
   display: flex;
   gap: 8px;
@@ -1373,6 +1387,15 @@ button.danger {
   }
 
   .admin-phrase-form {
+    flex-direction: column;
+  }
+
+  .admin-account-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-account-actions {
+    align-items: flex-start;
     flex-direction: column;
   }
 

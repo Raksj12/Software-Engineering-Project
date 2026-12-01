@@ -64,8 +64,20 @@ const authRequired = (req: Request, res: Response, next: NextFunction): void => 
     res.status(401).json({ error: "A valid Bearer token is required." });
     return;
   }
-  req.user = user;
-  next();
+  pool.query<{ status: string }>("SELECT status FROM users WHERE id = $1", [user.id])
+    .then((result) => {
+      if (!result.rowCount) {
+        res.status(401).json({ error: "The account for this session no longer exists." });
+        return;
+      }
+      if (result.rows[0].status !== "approved") {
+        res.status(403).json({ error: `This account is ${result.rows[0].status}.` });
+        return;
+      }
+      req.user = user;
+      next();
+    })
+    .catch(next);
 };
 
 const requireRoles = (...roles: Role[]) => (req: Request, res: Response, next: NextFunction): void => {

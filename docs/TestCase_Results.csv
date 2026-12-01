@@ -64,3 +64,4 @@ TC-067,SPRINT-5,Signed fulfillment-change webhook,Integration/Security,Pass,back
 TC-068,SPRINT-5,Warehouse delivery failure handling,Integration,Pass,backend/tests/sprint5.test.ts,HTTP 503 from warehouse returns API 502 and logs failure
 TC-069,SPRINT-5,Private webhook destination blocked,Security/Integration,Pass,backend/tests/sprint5.test.ts,Private DNS destination returned 502 without reaching local receiver
 TC-070,DEMO,Repeatable classroom demo dataset,Integration/Setup,Pass,Isolated PostgreSQL verification,Seed command run twice produced 10 sellers and 4 buyers with products orders and all five refund statuses without duplicate fixtures
+TC-071,SPRINT-5,Admin account directory and lifecycle controls,Integration,Pass,backend/tests/adminAccounts.test.ts,Lists all account statuses; verifies approve disable re-enable and session revocation; blocks deletion when marketplace history exists; audits safe deletions and protects admin accounts

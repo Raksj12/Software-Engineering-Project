@@ -100,7 +100,7 @@ The goal of Sprint 3 is to get the web app all the way to the final confirmation
 
 | Area | What's included |
 |---|---|
-| **Admin features** | Admin-only pages; approve/deny pending accounts and pending products; view all accounts and products; disable/re-enable them; review moderation and prohibited-word management |
+| **Admin features** | Admin-only pages; review all account statuses; approve, disable, and re-enable buyers and sellers; permanently delete accounts only when they have no listings, orders, refunds, or reviews; protect administrator accounts; moderate products and prohibited content |
 | **Buyer features** | Buyer-only pages; browse products; cart; checkout flow up to the final confirmation button; wishlist; write reviews |
 | **Seller features** | Seller-only pages; create, view, edit, and delete products bound to the logged-in seller's account |
 | **Authentication & authorization** | Login for all three roles; server-side role-based access control that denies pages a user isn't allowed to see; custom 404 page |
@@ -181,88 +181,105 @@ All three client roles (Buyer, Seller, Admin) talk to a single Express applicati
 
 ### Setup from a clean clone
 
-The commands below are for Windows PowerShell. If PostgreSQL was installed
-with the default Windows installer, use the full `psql.exe` path because
-`psql` may not be added to PATH automatically.
+The following steps use Windows PowerShell and clone the default `main`
+branch. Install Node.js LTS and PostgreSQL first, and make sure the PostgreSQL
+service is running.
 
-```bash
-# 1. Clone the repo
-git clone --branch buildup-general https://github.com/Raksj12/Software-Engineering-Project.git
+```powershell
+git clone https://github.com/Raksj12/Software-Engineering-Project.git
 cd Software-Engineering-Project
 
-# 2. Install backend and frontend dependencies
+# Install dependencies from the committed lockfiles
 cd backend
-npm install
+npm ci
 cd ..\frontend
-npm install
+npm ci
 cd ..\backend
-
-# 3. Configure your local database connection
-#    Copy .env.example to .env and fill in your PostgreSQL credentials:
-#      DB_HOST=localhost
-#      DB_PORT=5432
-#      DB_NAME=bookhaven
-#      DB_USER=your_postgres_user
-#      DB_PASSWORD=your_postgres_password
-# Optional trusted proxy mapping for tax state, for example 203.0.113.10:CA
-IP_STATE_MAP=
-#      AUTH_SECRET=any_long_random_string
-copy .env.example .env
-
-# 4. Create the local BookHaven database and apply the schema
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -c "CREATE DATABASE bookhaven;"
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d bookhaven -f ".\sql\schema.sql"
-
-# 5. (Optional but recommended) Load test data
-npm run db:seed
-
-# 6. Start the backend
-npm run dev
 ```
 
-> If PostgreSQL is installed in another folder, replace the `psql.exe` path
-> with the path on that computer. The PostgreSQL service must be running.
-> `DB_PASSWORD` in `.env` must be the password for the PostgreSQL user, not a
-> BookHaven account password.
+Copy the example configuration and edit it with your local PostgreSQL
+credentials. At minimum, set `DB_USER`, `DB_PASSWORD`, and a private random
+`AUTH_SECRET`. Keep `.env` local; do not commit it.
 
-The seed script creates test accounts for each role so you can log in right away. The development credentials are listed below. **For development only.**
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
 
-The backend runs on `http://localhost:3000` and the Vite frontend runs on `http://localhost:5173`. The frontend uses relative `/api` URLs, which Vite proxies to the backend during local development.
+Create the database once, using the same PostgreSQL user configured in
+`backend\.env`:
+
+```powershell
+psql -U postgres -c "CREATE DATABASE bookhaven;"
+```
+
+If PowerShell says `psql` is not recognized, run it using the PostgreSQL
+installation path instead, for example:
+`& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -c "CREATE DATABASE bookhaven;"`
+Change `18` to the installed PostgreSQL version if needed.
+
+The seed command applies the database schema and creates development accounts
+and sample listings:
+
+```powershell
+npm run db:seed
+```
+
+> **Warning:** `npm run db:seed` truncates application tables before loading
+> sample data. Run it only once on a new, disposable development database.
+> Do not run it against a database containing accounts or other data you want
+> to keep. For an existing seeded database, skip this command.
+
+The seed script creates test accounts for each role. Development-only login
+credentials are listed later in this README.
+
+The backend runs at `http://localhost:3000`. During local development, Vite
+runs the frontend at `http://localhost:5173` and proxies API requests to the
+backend.
 
 ### Run the application
 
-The application includes buyer cart, checkout, order history, and refund
-requests; seller fulfillment and refund decisions; and administrator order
-and refund oversight. Buyers can compare up to four books, edit cart
-quantities, and see state-based tax at checkout. Sellers can view earnings,
-and administrators can override order statuses with audit logging.
+Start the API and frontend in separate PowerShell terminals from the project
+root:
 
 ```powershell
-cd backend
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d bookhaven -f ".\sql\schema.sql"
-npm run db:seed
-```
-
-Run the API and frontend in separate terminals:
-
-```powershell
-# terminal 1: API
+# Terminal 1: API
 cd backend
 npm run dev
+```
 
-# terminal 2: frontend
+```powershell
+# Terminal 2: frontend (open a second terminal at the project root)
 cd frontend
 npm run dev
 ```
 
-Check the API before opening the frontend:
+Check that the API is running, then open the frontend:
 
 ```powershell
-Invoke-WebRequest http://localhost:3000/api/health
+Invoke-RestMethod http://localhost:3000/api/health
 ```
 
-The response should contain `"status":"ok"`. Then open
-`http://localhost:5173` in a browser. The API must be running first.
+The health response should report `status: ok`. Visit
+`http://localhost:5173` in your browser. Keep PostgreSQL and both terminals
+running while using the app.
+
+### Run checks
+
+Run these from the project root when you want to verify a local change:
+
+```powershell
+cd backend
+npm run build
+npm test
+cd ..\frontend
+npm run lint
+npm run build
+```
+
+Backend tests need a local, seeded development/test database configured in
+`backend\.env`. Do not point tests or the destructive seed command at a
+database containing data you need to preserve.
 
 ## Classroom demo setup
 

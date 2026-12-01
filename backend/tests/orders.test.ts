@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { app } from "../src/index.js";
 import { createToken } from "../src/auth.js";
 import { pool } from "../src/db.js";
@@ -8,14 +9,6 @@ const buyer = {
   id: 2,
   email: "buyer@bookhaven.test",
   fullName: "Test Buyer",
-  role: "buyer" as const,
-  status: "approved" as const,
-};
-
-const anotherBuyer = {
-  id: 999999,
-  email: "anotherbuyer@bookhaven.test",
-  fullName: "Another Buyer",
   role: "buyer" as const,
   status: "approved" as const,
 };
@@ -38,6 +31,22 @@ async function createTestOrder(
 
 async function deleteTestOrder(orderId: number | string) {
   await pool.query("DELETE FROM orders WHERE id = $1", [orderId]);
+}
+
+async function createAnotherBuyer() {
+  const email = `anotherbuyer-${randomUUID()}@bookhaven.test`;
+  const result = await pool.query<{ id: string }>(
+    `INSERT INTO users (email, password_hash, full_name, role, status)
+     VALUES ($1, 'test-hash', 'Another Buyer', 'buyer', 'approved') RETURNING id`,
+    [email],
+  );
+  return {
+    id: Number(result.rows[0].id),
+    email,
+    fullName: "Another Buyer",
+    role: "buyer" as const,
+    status: "approved" as const,
+  };
 }
 
 async function sendOrderRequest(
@@ -101,16 +110,21 @@ test("Buyer can view order history", async () => {
 
 // Buyers should only see their own orders
 test("Buyer cannot view another buyer's orders", async () => {
-  const response = await sendOrderRequest(
-    "GET",
-    "/",
-    true,
-    undefined,
-    anotherBuyer
-  );
+  const anotherBuyer = await createAnotherBuyer();
+  try {
+    const response = await sendOrderRequest(
+      "GET",
+      "/",
+      true,
+      undefined,
+      anotherBuyer
+    );
 
-  assert.equal(response.status, 200);
-  assert.deepEqual(response.data.orders, []);
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.data.orders, []);
+  } finally {
+    await pool.query("DELETE FROM users WHERE id = $1", [anotherBuyer.id]);
+  }
 });
 
 // Buyers must log in to request refunds
@@ -220,6 +234,7 @@ test("Refund rejects whitespace-only reason", async () => {
 
 // Buyers cannot request refunds for another buyer's order
 test("Refund rejects another buyer's order", async () => {
+  const anotherBuyer = await createAnotherBuyer();
   const orderId = await createTestOrder();
 
   try {
@@ -237,6 +252,7 @@ test("Refund rejects another buyer's order", async () => {
     assert.equal(response.status, 404);
   } finally {
     await deleteTestOrder(orderId);
+    await pool.query("DELETE FROM users WHERE id = $1", [anotherBuyer.id]);
   }
 });
 

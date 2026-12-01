@@ -46,13 +46,16 @@ adminRouter.get("/users", async (req, res) => {
   }
   const result = await pool.query(
     `SELECT id, email, full_name AS "fullName", role, status, created_at AS "createdAt"
-     FROM users WHERE ($1::text IS NULL OR status = $1) ORDER BY created_at`,
+     FROM users WHERE ($1::text IS NULL OR status = $1) ORDER BY created_at DESC, id DESC`,
     [status],
   );
   res.json({ users: result.rows });
 });
 
-const setUserStatus = (newStatus: "approved" | "disabled") => async (req: Request, res: Response) => {
+const setUserStatus = (
+  newStatus: "approved" | "disabled",
+  action: "approve_user" | "disable_user" | "enable_user",
+) => async (req: Request, res: Response) => {
   const id = parseId(req, res);
   if (id === null) return;
   const result = await pool.query(
@@ -64,11 +67,90 @@ const setUserStatus = (newStatus: "approved" | "disabled") => async (req: Reques
     res.status(404).json({ error: "User not found." });
     return;
   }
-  await logAction(req.user!.id, newStatus === "approved" ? "approve_user" : "disable_user", "user", id);
+  await logAction(req.user!.id, action, "user", id);
   res.json({ user: result.rows[0] });
 };
-adminRouter.post("/users/:id/approve", setUserStatus("approved"));
-adminRouter.post("/users/:id/disable", setUserStatus("disabled"));
+adminRouter.post("/users/:id/approve", setUserStatus("approved", "approve_user"));
+adminRouter.post("/users/:id/disable", setUserStatus("disabled", "disable_user"));
+adminRouter.post("/users/:id/enable", setUserStatus("approved", "enable_user"));
+
+adminRouter.delete("/users/:id", async (req, res, next) => {
+  const id = parseId(req, res);
+  if (id === null) return;
+
+  const client = await pool.connect();
+  let transactionOpen = false;
+  try {
+    await client.query("BEGIN");
+    transactionOpen = true;
+
+    const accountResult = await client.query<{ email: string; role: string }>(
+      "SELECT email, role FROM users WHERE id = $1 FOR UPDATE",
+      [id],
+    );
+    if (!accountResult.rowCount) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      res.status(404).json({ error: "Account not found." });
+      return;
+    }
+
+    const account = accountResult.rows[0];
+    if (account.role === "admin") {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      res.status(403).json({ error: "Administrator accounts cannot be deleted." });
+      return;
+    }
+
+    const historyResult = await client.query<{
+      hasListings: boolean;
+      hasOrders: boolean;
+      hasSellerSales: boolean;
+      hasRefunds: boolean;
+      hasReviews: boolean;
+    }>(
+      `SELECT
+         EXISTS (SELECT 1 FROM products WHERE seller_id = $1) AS "hasListings",
+         EXISTS (SELECT 1 FROM orders WHERE buyer_id = $1) AS "hasOrders",
+         EXISTS (SELECT 1 FROM order_items WHERE seller_id = $1) AS "hasSellerSales",
+         EXISTS (SELECT 1 FROM refund_requests WHERE buyer_id = $1) AS "hasRefunds",
+         EXISTS (SELECT 1 FROM reviews WHERE buyer_id = $1) AS "hasReviews"`,
+      [id],
+    );
+    const history = historyResult.rows[0];
+    const linkedRecords = [
+      history.hasListings && "listings",
+      history.hasOrders && "orders",
+      history.hasSellerSales && "seller sales",
+      history.hasRefunds && "refunds",
+      history.hasReviews && "reviews",
+    ].filter((record): record is string => Boolean(record));
+    if (linkedRecords.length) {
+      await client.query("ROLLBACK");
+      transactionOpen = false;
+      res.status(409).json({
+        error: `This account has ${linkedRecords.join(", ")}. Disable it instead to preserve marketplace history.`,
+      });
+      return;
+    }
+
+    await client.query(
+      `INSERT INTO admin_actions (admin_id, action, target_type, target_id, details)
+       VALUES ($1, 'delete_user', 'user', $2, $3)`,
+      [req.user!.id, id, `Deleted ${account.role} account.`],
+    );
+    await client.query("DELETE FROM users WHERE id = $1", [id]);
+    await client.query("COMMIT");
+    transactionOpen = false;
+    res.json({ message: "Account permanently deleted." });
+  } catch (error) {
+    if (transactionOpen) await client.query("ROLLBACK");
+    next(error);
+  } finally {
+    client.release();
+  }
+});
 
 /* ---------- Listing moderation ---------- */
 

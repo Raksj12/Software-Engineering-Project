@@ -14,7 +14,14 @@ type PendingListing = {
   isbnValid: boolean;
 };
 type AdminRefund = { id: number; orderId: number; buyerEmail: string; reason: string; status: string; refundMethod: string; refundAmount: string };
-type User = { id: number; email: string; fullName: string; role: string; status: string };
+type User = {
+  id: number;
+  email: string;
+  fullName: string;
+  role: "buyer" | "seller" | "admin";
+  status: "pending" | "approved" | "disabled";
+  createdAt: string;
+};
 type Word = { id: number; phrase: string };
 
 const authHeaders = () => ({ Authorization: "Bearer " + (sessionStorage.getItem("authToken") || "") });
@@ -30,6 +37,8 @@ function AdminHome() {
   const [listings, setListings] = useState<PendingListing[]>([]);
   const [refunds, setRefunds] = useState<AdminRefund[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [accountStatusFilter, setAccountStatusFilter] = useState<"all" | "pending" | "approved" | "disabled">("all");
+  const [accountSearch, setAccountSearch] = useState("");
   const [words, setWords] = useState<Word[]>([]);
   const [phrase, setPhrase] = useState("");
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -39,7 +48,7 @@ function AdminHome() {
     const [listingData, refundData, userData, wordData] = await Promise.all([
       getJson<{ listings: PendingListing[] }>("/api/admin/listings?status=pending"),
       getJson<{ refunds: AdminRefund[] }>("/api/admin/refunds"),
-      getJson<{ users: User[] }>("/api/admin/users?status=pending"),
+      getJson<{ users: User[] }>("/api/admin/users"),
       getJson<{ words: Word[] }>("/api/admin/prohibited-words"),
     ]);
     setListings(listingData.listings);
@@ -81,12 +90,30 @@ function AdminHome() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Refund decision failed."); }
   }
 
-  async function changeUser(id: number, action: "approve" | "disable") {
+  async function changeUser(id: number, action: "approve" | "disable" | "enable") {
     try {
       await post(`/api/admin/users/${id}/${action}`);
-      setMessage(action === "approve" ? "Account approved." : "Account disabled.");
+      if (action === "enable") {
+        setMessage("Account re-enabled.");
+      } else {
+        setMessage(action === "approve" ? "Account approved." : "Account disabled.");
+      }
       await loadControlCenter();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Account command failed."); }
+  }
+
+  async function deleteUser(user: User) {
+    if (!window.confirm(`Permanently delete ${user.email}? This cannot be undone. Accounts with marketplace history cannot be deleted.`)) return;
+    try {
+      const response = await fetch(`/api/admin/users/${user.id}`, {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Account deletion failed.");
+      setMessage(data.message || "Account permanently deleted.");
+      await loadControlCenter();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Account deletion failed."); }
   }
 
   async function addPhrase(event: React.FormEvent<HTMLFormElement>) {
@@ -118,6 +145,13 @@ function AdminHome() {
   }
 
   const openRefunds = refunds.filter((refund) => refund.status === "requested");
+  const pendingAccountCount = users.filter((user) => user.status === "pending").length;
+  const visibleUsers = users.filter((user) => {
+    const matchesStatus = accountStatusFilter === "all" || user.status === accountStatusFilter;
+    const query = accountSearch.trim().toLowerCase();
+    const matchesSearch = !query || `${user.fullName} ${user.email} ${user.role}`.toLowerCase().includes(query);
+    return matchesStatus && matchesSearch;
+  });
 
   return (
     <main className="page admin-control-center">
@@ -134,7 +168,7 @@ function AdminHome() {
       <section className="admin-metrics" aria-label="Marketplace overview">
         <div><span>Listing queue</span><strong>{listings.length}</strong><small>awaiting review</small></div>
         <div><span>Refund queue</span><strong>{openRefunds.length}</strong><small>needs a decision</small></div>
-        <div><span>Account queue</span><strong>{users.length}</strong><small>awaiting approval</small></div>
+        <div><span>Accounts</span><strong>{users.length}</strong><small>{pendingAccountCount} pending approval</small></div>
         <div><span>Safety rules</span><strong>{words.length}</strong><small>active phrases</small></div>
       </section>
 
@@ -159,8 +193,59 @@ function AdminHome() {
 
       <div className="admin-workspace">
         <section className="panel admin-control-panel">
-          <div className="admin-section-heading"><div><p className="eyebrow">Access governance</p><h2>Account approvals</h2></div></div>
-          {users.length === 0 ? <p className="muted">No accounts are waiting for approval.</p> : <div className="admin-queue">{users.map((user) => <article className="admin-queue-item" key={user.id}><div><strong>{user.fullName}</strong><p className="muted">{user.email} · {user.role}</p></div><div className="admin-action-row"><button type="button" onClick={() => changeUser(user.id, "approve")}>Approve account</button><button className="danger" type="button" onClick={() => changeUser(user.id, "disable")}>Disable</button></div></article>)}</div>}
+          <div className="admin-section-heading">
+            <div><p className="eyebrow">Access governance</p><h2>Account directory</h2></div>
+            <span className="pill">{users.length} total</span>
+          </div>
+          <div className="admin-account-filters">
+            <input
+              type="search"
+              aria-label="Search accounts by name, email, or role"
+              placeholder="Search name, email, or role"
+              value={accountSearch}
+              onChange={(event) => setAccountSearch(event.target.value)}
+            />
+            <select
+              aria-label="Filter accounts by status"
+              value={accountStatusFilter}
+              onChange={(event) => {
+                const status = event.currentTarget.value;
+                if (status === "all" || status === "pending" || status === "approved" || status === "disabled") {
+                  setAccountStatusFilter(status);
+                }
+              }}
+            >
+              <option value="all">All statuses</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="disabled">Disabled</option>
+            </select>
+          </div>
+          {visibleUsers.length === 0
+            ? <p className="muted">{users.length ? "No accounts match these filters." : "No accounts have been created."}</p>
+            : <div className="admin-queue">{visibleUsers.map((user) => (
+              <article className="admin-queue-item" key={user.id}>
+                <div>
+                  <strong>{user.fullName}</strong>
+                  <p className="muted">{user.email} · {user.role}</p>
+                  <small>Created {new Date(user.createdAt).toLocaleDateString()}</small>
+                </div>
+                <div className="admin-account-actions">
+                  <span className="pill">{user.status}</span>
+                  {user.role === "admin"
+                    ? <small>Administrator accounts are protected.</small>
+                    : <div className="admin-action-row">
+                      {user.status === "pending" && <>
+                        <button type="button" onClick={() => changeUser(user.id, "approve")}>Approve</button>
+                        <button className="secondary" type="button" onClick={() => changeUser(user.id, "disable")}>Disable</button>
+                      </>}
+                      {user.status === "approved" && <button className="secondary" type="button" onClick={() => changeUser(user.id, "disable")}>Disable</button>}
+                      {user.status === "disabled" && <button type="button" onClick={() => changeUser(user.id, "enable")}>Re-enable</button>}
+                      <button className="danger" type="button" onClick={() => deleteUser(user)}>Delete</button>
+                    </div>}
+                </div>
+              </article>
+            ))}</div>}
         </section>
 
         <section className="panel admin-control-panel">
