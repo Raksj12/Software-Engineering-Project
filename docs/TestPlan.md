@@ -8,6 +8,7 @@
 | 1.1 | 2026-11-29 | Cindy Cardona | Added Sprint 5 wishlist, order history, refund validation, and automated test results |
 | 1.2 | 2026-11-29 | Team BookHaven | Added seller-private warehouse webhook integration, API input validation, and security test evidence |
 | 1.3 | 2026-11-30 | Team BookHaven | Refreshed Sprint 5 test evidence and recorded webhook destination and responsive navigation hardening |
+| 1.4 | 2026-11-30 | Team BookHaven | Added safe classroom demo data setup and verification evidence |
 
 ## 1 Introduction
 

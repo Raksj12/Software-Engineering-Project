@@ -267,6 +267,91 @@ Invoke-WebRequest http://localhost:3000/api/health
 The response should contain `"status":"ok"`. Then open
 `http://localhost:5173` in a browser. The API must be running first.
 
+## Classroom demo setup
+
+The demo data command adds reusable sample accounts, listings, purchases, and
+refund examples to a locally seeded BookHaven database. It is idempotent and
+does not delete existing records. It refuses to run with `DATABASE_URL`, a
+non-local `DB_HOST`, or `NODE_ENV=production`.
+
+> **Warning:** `npm run db:seed` is destructive: it truncates application
+> tables. Run it only on a fresh, disposable local demo database. If the
+> database already has the seeded admin, buyer, and seller, skip that command
+> and run `db:seed-demo` only.
+
+In PowerShell, from the project root:
+
+```powershell
+cd backend
+npm run db:seed
+$env:DEMO_ACCOUNT_PASSWORD = "Choose-a-demo-only-password-2026"
+npm run db:seed-demo
+```
+
+Set `DEMO_ACCOUNT_PASSWORD` to a demo-only password with at least 12 characters.
+The demo seeder adds nine sellers with approved listings and three buyers with
+purchase history. Together with the original seed accounts, this provides ten
+sellers and four buyers. The original seeded buyer has example orders in each
+refund status (`none`, `requested`, `approved`, `rejected`, and `completed`);
+the original seller has sales and refund history. Running the command again
+refreshes these fixtures without duplicating them.
+The `approved` refund status is included as a fixture because the normal review
+action immediately processes an approval into `completed`.
+
+The seed accounts remain `admin@bookhaven.test` / `admin123`,
+`seller@bookhaven.test` / `seller123`, and `buyer@bookhaven.test` / `buyer123`.
+Demo sellers use `demo-seller-01@bookhaven.test` through
+`demo-seller-09@bookhaven.test`; extra demo buyers use
+`demo-buyer-02@bookhaven.test` through `demo-buyer-04@bookhaven.test`. These
+demo accounts all use the password supplied in `DEMO_ACCOUNT_PASSWORD`.
+
+The checkout uses a simulated payment form and does not charge a real card.
+For example, use card number `4242 4242 4242 4242`, a future expiry such as
+`12/30`, and CVV `123`.
+
+### Start the app
+
+Keep the backend and frontend running in separate PowerShell terminals:
+
+```powershell
+# Terminal 1
+cd backend
+npm run dev
+```
+
+```powershell
+# Terminal 2
+cd frontend
+npm run dev
+```
+
+Check `http://localhost:3000/api/health` for a healthy API, then open
+`http://localhost:5173`. Keep the PostgreSQL service running throughout the
+demo.
+
+### Follow the demo script
+
+1. Register a new seller at `/register`.
+2. Sign in as `admin@bookhaven.test`, approve the new seller, and show the
+   moderation and admin views.
+3. Sign in as the newly approved seller and create a listing.
+   Use a valid ISBN, a price above zero, and stock above zero; the listing
+   starts in the pending moderation queue.
+4. Sign in as admin again and approve that listing. New listings are pending
+   moderation and cannot be purchased until approved.
+5. Sign in as `buyer@bookhaven.test`, show order history and the preloaded
+   refund examples, purchase the new listing, and submit a refund for that
+   purchase.
+6. Sign in as the new seller to show the order, fulfillment tools, earnings,
+   inbox, and pending refund. Approving or rejecting the refund demonstrates
+   the seller decision workflow.
+7. Sign in as admin to show the resulting activity, notifications, and
+   administrative views.
+
+The new live seller becomes an eleventh seller after the preloaded ten, which
+still meets the demo minimum. Use only these local demo accounts and records;
+do not run the destructive seed command against production or shared data.
+
 ## Deployment
 
 The Render Blueprint in [`render.yaml`](./render.yaml) deploys the frontend and
