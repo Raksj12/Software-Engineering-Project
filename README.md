@@ -20,7 +20,6 @@ BookHaven lets sellers list books for sale, lets buyers search, browse, and purc
 - [Tech Stack](#tech-stack)
 - [System Architecture](#system-architecture)
 - [Getting Started](#getting-started)
-- [Deployment](#deployment)
 - [Project Structure](#project-structure)
 - [Nonfunctional Requirements](#nonfunctional-requirements)
 - [Requirements Traceability](#requirements-traceability)
@@ -150,8 +149,6 @@ Per the SRS's Operating Environment (§2.4), development and testing run on `loc
 | Image storage | Cover images stored in PostgreSQL and served by the Express API |
 | Payments | Development payment-format validation; no real charge is made |
 | Notifications | In-app notifications used by the local MVP |
-
-The `render.yaml` Blueprint configures a hosted Render deployment with PostgreSQL and CI-gated continuous deployment from `main`. The service and its public URL must still be provisioned in a Render account.
 
 ## System Architecture
 
@@ -352,30 +349,6 @@ The new live seller becomes an eleventh seller after the preloaded ten, which
 still meets the demo minimum. Use only these local demo accounts and records;
 do not run the destructive seed command against production or shared data.
 
-## Deployment
-
-The Render Blueprint in [`render.yaml`](./render.yaml) deploys the frontend and
-backend together, provisions PostgreSQL, runs the schema migration before each
-deploy, and deploys commits to `main` only after CI checks pass. Cover images
-are stored in PostgreSQL, so they persist across application deploys.
-
-To provision the live site:
-
-1. Connect the GitHub repository to a Render account and create a Blueprint
-   using `render.yaml`.
-2. Provide `BOOTSTRAP_ADMIN_EMAIL` and a unique `BOOTSTRAP_ADMIN_PASSWORD` of
-   at least 12 characters when prompted. The one-time deployment hook creates
-   the initial administrator; don't run the development seed script in
-   production because it truncates application data.
-3. Wait for the initial deploy, then use the `bookhaven` service URL shown in
-   Render. The service uses Render's paid, always-on web and database plans.
-4. After the one-time admin setup succeeds, remove the bootstrap email and
-   password environment variables from the Render service.
-
-Subsequent pushes to `main` deploy automatically after the repository's CI
-workflow passes. The Render account must be connected and the Blueprint
-provisioned before a public URL exists.
-
 Development accounts:
 
 | Role | Email | Password |
@@ -543,8 +516,6 @@ Every functional requirement in the SRS (REQ-1 through REQ-57) traces back to at
 - [x] Sprint 2: Search & browse, shopping cart & checkout flow
 - [x] Sprint 3 foundation: PostgreSQL schema, authentication/authorization, 404 page, and data population script
 - [x] Sprint 4 MVP: Order fulfillment, returns/refunds, and admin oversight
-- [x] Render deployment Blueprint with CI-gated continuous deployment
-- [ ] Provision the Render services and publish the live URL
 - [ ] Later release: Third-party payment gateway and full browser/API automation execution
 
 ## Documentation
